@@ -58,9 +58,10 @@ const TAUNTS := [
 ]
 ## Who you can be: the spy, or one of the other characters (their sprite
 ## sheets have a second layer, tinted in the player's colour).
-const SKINS := ["spy", "alien", "monster", "robot"]
+const SKINS := ["spy", "alien", "monster", "robot", "gorilla", "ghost", "box"]
 ## How each character's grunts and cries are pitched (times the seat's voice).
-const SKIN_VOICE := {"spy": 1.0, "alien": 1.35, "monster": 0.72, "robot": 0.88}
+const SKIN_VOICE := {"spy": 1.0, "alien": 1.35, "monster": 0.72, "robot": 0.88, "gorilla": 0.62, "ghost": 1.2,
+		"box": 1.08}
 static var _meta := {}
 static var _sheets := {}
 static var _tints := {}
