@@ -405,7 +405,7 @@ func _photo(ci: CanvasItem, r: Rect2, who: String) -> void:
 			var dest := Rect2(r.position + (vis.position - crop.position) * k, vis.size * k)
 			ci.draw_texture_rect_region(tex, dest, vis)
 			if _photos[who][3] != null:
-				ci.draw_texture_rect_region(_photos[who][3], dest, vis, CRIMSON)
+				ci.draw_texture_rect_region(_photos[who][3], dest, Agent.tint_region(vis), CRIMSON)
 	ci.draw_rect(r, Color(1.0, 0.9, 0.7, 0.08))
 
 

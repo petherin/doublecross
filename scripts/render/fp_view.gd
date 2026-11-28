@@ -815,9 +815,10 @@ func _update_cutout(a: Agent) -> void:
 		# The player-colour layer, a hair nearer the camera so it's drawn on top.
 		var t: Sprite3D = _tinted[a]
 		var toward := Vector2(camera.position.x - a.position.x, camera.position.z - a.position.y).normalized()
-		t.region_rect = s.region_rect
-		t.pixel_size = s.pixel_size
-		t.offset = s.offset
+		var k: float = Agent.tint_region(Rect2(0, 0, 1, 1)).size.x
+		t.region_rect = Agent.tint_region(s.region_rect)
+		t.pixel_size = s.pixel_size / k
+		t.offset = s.offset * k
 		t.position = s.position + Vector3(toward.x, 0.0, toward.y) * 1.5
 		t.modulate = s.modulate * a.accent
 	_labels[a].position = Vector3(a.position.x, 138.0, a.position.y)

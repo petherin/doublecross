@@ -582,6 +582,12 @@ func tint_sheet() -> Texture2D:
 	return _tints[sheet_name]
 
 
+## Where atlas rect `r` is in the player-colour layer (which is smaller).
+static func tint_region(r: Rect2) -> Rect2:
+	var k: float = _load_meta().get("tint_scale", 1.0)
+	return Rect2(r.position * k, r.size * k)
+
+
 ## The side-on crawling strip for the air-duct cut-away.
 func crawl_sheet_path() -> String:
 	var path := "res://assets/sprites/crawl_%s_%s.png" % [skin, team]
@@ -696,7 +702,7 @@ func _paint_sprite(ci: CanvasItem) -> void:
 	var tint_tex := tint_sheet()
 	if tint_tex != null:
 		# The character's player-colour parts (suit, coat, paintwork).
-		ci.draw_texture_rect_region(tint_tex, Rect2(-anchor + offset, region.size), region, tint * accent)
+		ci.draw_texture_rect_region(tint_tex, Rect2(-anchor + offset, region.size), tint_region(region), tint * accent)
 	if xray:
 		_paint_skeleton(ci)
 	if has_case and not searching and attack_anim <= 0.0 and not ko:

@@ -20696,5 +20696,6 @@
   "alien": "res://assets/sprites/agent_alien_t.png",
   "monster": "res://assets/sprites/agent_monster_t.png",
   "robot": "res://assets/sprites/agent_robot_t.png"
- }
+ },
+ "tint_scale": 0.5
 }
