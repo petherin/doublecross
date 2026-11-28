@@ -12,6 +12,8 @@ var game: Node
 var timeline: Array = []
 ## What this device's player has done this match, for their record (Stats).
 var tally := {}
+## Training: nothing goes on the record.
+var skip_record := false
 
 
 func _init(p_game: Node) -> void:
@@ -34,6 +36,8 @@ func count(what: String, n := 1) -> void:
 ## The match is over: adds it to the player's record and returns the
 ## commendations earned for the first time.
 func file_record(winner: int, reason: String) -> Array:
+	if skip_record:
+		return []
 	var m: Dictionary = tally.duplicate()
 	m["won"] = winner == game.my_id
 	m["escaped"] = winner == game.my_id and reason == "escape"

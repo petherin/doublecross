@@ -28,6 +28,8 @@ var rule_traps := 3
 var rule_cases := "usual"
 var rule_exit := "shown"
 var rule_locks := "on"
+## Finished SOLO TRAINING (the menu stops suggesting it).
+var trained := false
 ## Who you play as: "spy", "alien", "monster" or "robot".
 var skin := "spy"
 
@@ -52,6 +54,7 @@ func _ready() -> void:
 		rule_cases = cfg.get_value("rules", "cases", rule_cases)
 		rule_exit = cfg.get_value("rules", "exit", rule_exit)
 		rule_locks = cfg.get_value("rules", "locks", rule_locks)
+		trained = cfg.get_value("game", "trained", trained)
 	changed.emit()
 
 
@@ -79,6 +82,7 @@ func save() -> void:
 	cfg.set_value("rules", "cases", rule_cases)
 	cfg.set_value("rules", "exit", rule_exit)
 	cfg.set_value("rules", "locks", rule_locks)
+	cfg.set_value("game", "trained", trained)
 	cfg.save(PATH)
 	changed.emit()
 
