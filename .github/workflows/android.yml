@@ -94,6 +94,26 @@ jobs:
           wait $HOST || { cat host.log; exit 1; }
           grep "net_match host: ok" host.log
 
+      - name: The host drops out (crash), and a joiner takes over
+        run: |
+          ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=host --mode=crash > host.log 2>&1 &
+          sleep 1
+          ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=join1 --mode=crash > join1.log 2>&1 &
+          J1=$!
+          timeout 180 ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=join2 --mode=crash
+          wait $J1 || { cat join1.log; exit 1; }
+          grep "handover join1: ok" join1.log
+
+      - name: The host leaves on purpose, and a joiner takes over
+        run: |
+          ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=host --mode=leave > host.log 2>&1 &
+          sleep 1
+          ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=join1 --mode=leave > join1.log 2>&1 &
+          J1=$!
+          timeout 180 ~/godot/godot --headless -s res://tests/handover_match.gd -- --role=join2 --mode=leave
+          wait $J1 || { cat join1.log; exit 1; }
+          grep "handover join1: ok" join1.log
+
       - name: Dropped connections (held, rejoined, smooth despite lost updates)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/rejoin.gd
 

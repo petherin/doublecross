@@ -5,6 +5,7 @@ extends Node
 const Menu = preload("res://scripts/ui/menu.gd")
 const Game = preload("res://scripts/game/game.gd")
 const Tutorial = preload("res://scripts/game/tutorial.gd")
+const Handover = preload("res://scripts/game/handover.gd")
 
 var _menu: Menu
 var _game: Game
@@ -243,3 +244,5 @@ func _begin(seed_value: int, ids: Array) -> void:
 	_game.rematch_requested.connect(_rematch)
 	if _offline_mode == "training":
 		_game.add_child(Tutorial.new(_game))
+	elif _offline_mode == "":
+		_game.add_child(Handover.new(_game))   # (a networked match carries on if the host goes)

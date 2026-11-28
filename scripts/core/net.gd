@@ -8,9 +8,16 @@ extends Node
 ## - joiners scan: they send a probe to every address on their subnet and a
 ##   host answers each probe directly (unicast), which phones always receive.
 ##
-## If a joiner's Wi-Fi drops mid-match it keeps dialling the host for
-## REJOIN_TIME seconds; the host holds that player's agent until then (see
-## Game). Leaving on purpose says goodbye first, so nobody waits for you.
+## If a joiner's Wi-Fi drops mid-match it keeps dialling the host; the host
+## holds that player's agent for REJOIN_TIME seconds (see Game). Leaving on
+## purpose says goodbye first, so nobody waits for you.
+##
+## If it's the host that drops out (or leaves), the match carries on: every
+## device works through the same rota (the old host for a moment, then each
+## device in the takeover order the host shared, see Handover), and when the
+## rota reaches a device, that device becomes the host. A host left with
+## nobody stands down and does the same, so if it was its own Wi-Fi that
+## failed, it comes back as an ordinary player.
 
 signal opponent_joined(peer_id: int)
 ## A peer left the lobby before the match started.
@@ -23,6 +30,8 @@ signal hosts_changed
 signal connection_lost
 ## Through to the host again after a drop (the game then asks to rejoin).
 signal reconnected
+## The host dropped out (or left, `host_left`) and this device has taken over.
+signal promoted(host_left: bool)
 
 const GAME_PORT := 47810
 ## Players per match, host included.
@@ -39,7 +48,11 @@ const BROADCAST_INTERVAL := 3.0
 const MAGIC := "DBLX1"
 const HOST_TIMEOUT := 25.0
 ## Seconds a dropped player has to get back into the match.
-const REJOIN_TIME := 45.0
+const REJOIN_TIME := 60.0
+## Seconds spent on each device in the rota before moving on to the next.
+const TAKEOVER_STEP := 8.0
+## Seconds to keep trying before giving up on the match altogether.
+const GIVE_UP := 90.0
 ## A peer that's gone silent is given up on after between these (ms), so a
 ## drop is noticed in seconds rather than half a minute.
 const PEER_TIMEOUT_MIN := 4000
@@ -61,6 +74,14 @@ var host_ip := ""
 var host_port := GAME_PORT
 ## Joiner: true while trying to get back through to the host.
 var reconnecting := false
+## Who takes over if the host goes: [[player id, address], ...] in order
+## (shared by the host, see Handover).
+var lineup: Array = []
+## This device's player id in the match (to find itself in the lineup).
+var my_player := 0
+## Set by the game: whether a lost host should be replaced (not once the
+## match is over).
+var migratable := false
 ## ip -> { "name": String, "version": String, "seen": float }
 var discovered := {}
 
@@ -74,6 +95,11 @@ var _clock := 0.0
 var _lost_at := 0.0
 var _redial := 0.0
 var _host_closed := false
+var _host_left := false
+var _dialing := ""
+## Connections closed after a goodbye: [peer, when to close], kept open a
+## moment so the goodbye isn't lost with the disconnect.
+var _closing: Array = []
 ## Host: peers that said goodbye before going (they left on purpose).
 var _leaving := {}
 
@@ -110,9 +136,10 @@ func join(ip: String, port := GAME_PORT) -> Error:
 	return OK
 
 
-func _dial() -> Error:
+func _dial(ip := "") -> Error:
+	_dialing = ip if ip != "" else host_ip
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(host_ip, host_port)
+	var err := peer.create_client(_dialing, host_port)
 	if err != OK:
 		return err
 	peer.get_peer(1).set_timeout(32, PEER_TIMEOUT_MIN, PEER_TIMEOUT_MAX)
@@ -120,9 +147,20 @@ func _dial() -> Error:
 	return OK
 
 
-## Seconds left to get back through to the host after a drop.
+## Seconds left to get back in touch after a drop.
 func rejoin_seconds_left() -> float:
-	return maxf(0.0, REJOIN_TIME - (_clock - _lost_at)) if reconnecting else 0.0
+	return maxf(0.0, GIVE_UP - (_clock - _lost_at)) if reconnecting else 0.0
+
+
+## The host has nobody left: it's probably this device that's cut off. It
+## stops hosting and works through the rota like everyone else.
+func stand_down() -> void:
+	if not is_hosting:
+		return
+	stop_broadcasting()
+	multiplayer.multiplayer_peer.close()
+	is_hosting = false
+	_start_search()
 
 
 ## Host: whether peer `id` said goodbye before it went (rather than dropping).
@@ -143,16 +181,22 @@ func stop_broadcasting() -> void:
 ## Tears down the current connection. A non-empty reason is reported to the UI.
 func end_session(reason: String) -> void:
 	stop_broadcasting()
-	_say_goodbye()
+	var said_bye := _say_goodbye()
 	var was_in_session := in_session
 	reconnecting = false
 	_host_closed = false
+	_host_left = false
 	_leaving.clear()
+	lineup.clear()
+	migratable = false
 	in_game = false
 	is_hosting = false
 	in_session = false
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		multiplayer.multiplayer_peer.close()
+		if said_bye:
+			_closing.append([multiplayer.multiplayer_peer, _clock + 0.5])
+		else:
+			multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if was_in_session and reason != "":
 		session_ended.emit(reason)
@@ -229,6 +273,8 @@ func local_ip() -> String:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	while not _closing.is_empty() and _closing[0][1] <= _clock:
+		_closing.pop_front()[0].close()
 	if reconnecting:
 		_redial_host(delta)
 	if _broadcaster:
@@ -313,6 +359,9 @@ func _announcement() -> PackedByteArray:
 func _on_connected() -> void:
 	if reconnecting:
 		reconnecting = false
+		host_ip = _dialing   # (this is the host now)
+		_host_left = false
+		_host_closed = false
 		reconnected.emit()
 	else:
 		joined_host.emit()
@@ -326,44 +375,86 @@ func _on_connection_failed() -> void:
 
 
 func _on_server_lost() -> void:
-	if in_game and not _host_closed and not is_hosting:
-		# Mid-match and the host didn't say goodbye: probably the Wi-Fi.
-		reconnecting = true
-		_lost_at = _clock
-		_redial = 0.0   # straight away (a closed peer can't even say who it is)
-		connection_lost.emit()
+	if in_game and not is_hosting and (migratable or not _host_closed):
+		# Mid-match: the Wi-Fi, or the host has gone. Get back in touch, or
+		# take over.
+		_host_left = _host_closed
+		_start_search()
 		return
 	end_session("The host left the game.")
 
 
+func _start_search() -> void:
+	reconnecting = true
+	_lost_at = _clock
+	_redial = 0.0   # straight away (a closed peer can't even say who it is)
+	connection_lost.emit()
+
+
+## The rota: the old host (unless it left), then the takeover order, with
+## this device in it somewhere ([player id, address]; 0 is the old host).
+func _rota() -> Array:
+	var out := []
+	if host_ip != "" and not _host_left:
+		out.append([0, host_ip])
+	out.append_array(lineup)
+	if not lineup.any(func(e): return e[0] == my_player):
+		out.append([my_player, ""])
+	return out
+
+
 func _redial_host(delta: float) -> void:
-	if rejoin_seconds_left() <= 0.0:
-		end_session("Lost contact with the host.")
+	var gone := _clock - _lost_at
+	if gone > GIVE_UP:
+		end_session("Lost contact with the other agents.")
+		return
+	var rota := _rota()
+	var turn: Array = rota[int(gone / TAKEOVER_STEP) % rota.size()]
+	if turn[0] == my_player and my_player != 0:
+		if migratable:
+			_take_over()
 		return
 	_redial -= delta
-	if _redial > 0.0:
+	if _redial > 0.0 and _dialing == turn[1]:
 		return
 	_redial = REDIAL_INTERVAL
 	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
 		multiplayer.multiplayer_peer.close()
 	# (If that fails, the closed peer stays: never offline, which would make
 	# this device think it's the host.)
-	_dial()
+	_dial(turn[1])
+
+
+## This device's turn on the rota: it becomes the host.
+func _take_over() -> void:
+	var peer := ENetMultiplayerPeer.new()
+	if peer.create_server(GAME_PORT, MAX_PLAYERS - 1) != OK:
+		return   # (try again next frame)
+	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = peer
+	is_hosting = true
+	reconnecting = false
+	var left := _host_left
+	_host_left = false
+	_host_closed = false
+	promoted.emit(left)
 
 
 ## Mid-match, tells the others this device is leaving on purpose (so they
 ## don't hold its agent for it), and makes sure that's sent before it goes.
-func _say_goodbye() -> void:
+func _say_goodbye() -> bool:
 	var enet := multiplayer.multiplayer_peer as ENetMultiplayerPeer
 	if not in_game or enet == null or enet.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
-		return
+		return false
 	if multiplayer.get_peers().is_empty():
-		return
+		return false
 	if is_hosting:
 		_goodbye.rpc()
 	else:
 		_goodbye.rpc_id(1)
 	enet.host.flush()
+	return true
 
 
 @rpc("any_peer", "call_remote", "reliable")

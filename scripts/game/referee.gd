@@ -39,6 +39,26 @@ func _init(p_game: Node) -> void:
 	game = p_game
 
 
+## Everything the referee keeps to itself, so another device can take over
+## refereeing if the host drops out (see Handover).
+func snapshot() -> Dictionary:
+	return {"rng": _rng.state, "poo_rng": _poo_rng.state, "now": _now, "foe_until": _foe_until,
+			"last_bite": _last_bite, "poo_at": _poo_at, "poo_end": _poo_end, "poo_spot": _poo_spot,
+			"thrown": _thrown}
+
+
+func restore(s: Dictionary) -> void:
+	_rng.state = s.get("rng", _rng.state)
+	_poo_rng.state = s.get("poo_rng", _poo_rng.state)
+	_now = s.get("now", _now)
+	_foe_until = s.get("foe_until", _foe_until)
+	_last_bite = s.get("last_bite", _last_bite)
+	_poo_at = s.get("poo_at", _poo_at)
+	_poo_end = s.get("poo_end", _poo_end)
+	_poo_spot = s.get("poo_spot", _poo_spot)
+	_thrown = s.get("thrown", _thrown)
+
+
 ## Seeded from the match so a match (and the headless tests) replay the same.
 func seed_rng(seed_value: int) -> void:
 	_rng.seed = hash(["referee", seed_value])
