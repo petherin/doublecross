@@ -74,11 +74,21 @@ def pack(colours, normals, tints=None):
     return atlas, natlas, rects, tatlas
 
 
+def slim_tint(img):
+    """A tint layer only needs brightness and coverage: greyscale plus alpha,
+    blank wherever it's transparent (so it compresses to a fraction)."""
+    la = img.convert("LA")
+    lum, alpha = la.split()
+    lum = Image.composite(lum, Image.new("L", la.size, 0), alpha.point(lambda a: 255 if a else 0))
+    return Image.merge("LA", (lum, alpha))
+
+
 def write(name, colours, normals, meta, tints=None):
     atlas, natlas, rects, tatlas = pack(colours, normals, tints)
     atlas.save(os.path.join(OUT_DIR, f"agent_{name}.png"), optimize=True)
     natlas.save(os.path.join(OUT_DIR, f"agent_{name}_n.png"), optimize=True)
     if tatlas:
+        tatlas = slim_tint(tatlas)
         tatlas.save(os.path.join(OUT_DIR, f"agent_{name}_t.png"), optimize=True)
         meta.setdefault("tints", {})[name] = f"res://assets/sprites/agent_{name}_t.png"
     meta.setdefault("rects", {})[name] = rects

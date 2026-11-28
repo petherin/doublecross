@@ -158,6 +158,8 @@ you switch away from the app.
   paintwork change to match. Each sounds different too: the alien squeaks,
   the monster rumbles. Bots stay spies.
 
+<p align="center"><img src="docs/disguises.png" alt="A spy, then aliens, monsters and robots in different team colours" width="90%"></p>
+
 - **Art from Blender:** the agents, furniture, floors and walls are 3D models
   built and rendered entirely by script, with normal maps, so the rooms' real
   2D lights (ceiling lamps, wall strips, screens, the exit's daylight,

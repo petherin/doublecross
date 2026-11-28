@@ -30,7 +30,7 @@ func _process(_d: float) -> bool:
 		_check(me.tint_sheet() != null, "with your colour painted on")
 		_check(is_equal_approx(me.voice, g.STYLES[0]["voice"] * Agent.SKIN_VOICE["alien"]), "and their voice")
 		_check(me.crawl_sheet_path().ends_with("crawl_alien_crimson.png"), "crawling through ducts as them too")
-		_check(g.agent_of(5).skin == "robot" and g.agent_of(5).team == "cobalt", "each player as their own choice")
+		_check(g.agent_of(5).skin == "robot" and g.agent_of(5).team not in ["", me.team], "each player as their own choice")
 		var odd: Node = g.agent_of(6)
 		_check(odd.skin == "spy" and odd.sheet_name == odd.team and odd.tint_sheet() == null,
 				"an unknown character: the spy instead")

@@ -328,15 +328,18 @@ func _hook_clicks(n: Node) -> void:
 ## ◀ ▶ under your photo (or tap the photo) to pick who you play as.
 func _add_disguise_picker() -> void:
 	var prev := _small_button("◀", func(): _change_disguise(-1))
-	prev.position = Vector2(112, 470)
+	prev.position = Vector2(80, 472)
 	prev.custom_minimum_size = Vector2(44, 56)
 	prev.tooltip_text = "Previous disguise"
 	_content.add_child(prev)
 	var next := _small_button("▶", func(): _change_disguise(1))
-	next.position = Vector2(270, 470)
+	next.position = Vector2(300, 472)
 	next.custom_minimum_size = Vector2(44, 56)
 	next.tooltip_text = "Next disguise"
 	_content.add_child(next)
+	for arrow in [prev, next]:
+		arrow.add_theme_font_size_override("font_size", 32)
+		arrow.add_theme_color_override("font_color", Style.RED_INK)
 	var photo := Button.new()
 	photo.flat = true
 	photo.position = Vector2(160, 455)
