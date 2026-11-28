@@ -67,6 +67,9 @@ jobs:
       - name: Nacho's poo (the turd, interruptions, slipping)
         run: timeout 300 ~/godot/godot --headless --fixed-fps 60 -s res://tests/nacho_poo.gd
 
+      - name: Disguises (art for each, chosen per player, tinted per seat)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/skins.gd
+
       - name: Network match (host and joiner, bots in the empty seats)
         run: |
           ~/godot/godot --headless -s res://tests/net_match.gd -- --role=host > host.log 2>&1 &

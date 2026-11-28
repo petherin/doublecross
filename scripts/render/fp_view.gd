@@ -55,6 +55,7 @@ var _env: WorldEnvironment
 var _furniture: Array = []        # MeshInstance3D roots, by furniture index
 var _cutouts := {}                # Agent -> Sprite3D
 var _labels := {}                 # Agent -> Label3D
+var _tinted := {}                 # Agent -> Sprite3D of its player-colour parts (skins)
 var _highlight_mat: StandardMaterial3D
 var _models := {}
 var _t := 0.0
@@ -124,6 +125,7 @@ func rebuild(p_world: World, p_room: Vector2i) -> void:
 			_labels[a].queue_free()
 	_cutouts.clear()
 	_labels.clear()
+	_tinted.clear()
 	_dog_sprite = null
 	_bomb_meshes.clear()
 	_turds_built.clear()
@@ -204,6 +206,8 @@ func update_view(me: Agent, agents: Array, highlight: int, delta: float) -> void
 		if _cutouts.has(a):
 			_cutouts[a].visible = show
 			_labels[a].visible = show
+			if _tinted.has(a):
+				_tinted[a].visible = show
 			if show:
 				_update_cutout(a)
 
@@ -682,6 +686,17 @@ func _add_cutout(a: Agent) -> void:
 	s.texture = (tex as CanvasTexture).diffuse_texture if tex is CanvasTexture else tex
 	_room_root.add_child(s)
 	_cutouts[a] = s
+	var tint: Texture2D = a.tint_sheet()
+	if tint != null:
+		var t := Sprite3D.new()
+		t.billboard = s.billboard
+		t.alpha_cut = s.alpha_cut
+		t.texture_filter = s.texture_filter
+		t.shaded = false
+		t.region_enabled = true
+		t.texture = (tint as CanvasTexture).diffuse_texture if tint is CanvasTexture else tint
+		_room_root.add_child(t)
+		_tinted[a] = t
 	var l := Label3D.new()
 	l.text = a.display_name
 	l.modulate = a.accent
@@ -796,4 +811,13 @@ func _update_cutout(a: Agent) -> void:
 	s.modulate = Color(dim, dim, dim, 1.0).lerp(Color(1.0, 0.45, 0.45), clampf(a.hurt_time / 0.3, 0.0, 1.0))
 	if a.ko_time > 0.0 and a.ko_kind == "SHOCK" and int(_t * 16.0) % 2 == 0:
 		s.modulate = Color(0.75, 0.97, 1.0) if int(_t * 32.0) % 2 == 0 else Color(0.05, 0.06, 0.08)
+	if _tinted.has(a):
+		# The player-colour layer, a hair nearer the camera so it's drawn on top.
+		var t: Sprite3D = _tinted[a]
+		var toward := Vector2(camera.position.x - a.position.x, camera.position.z - a.position.y).normalized()
+		t.region_rect = s.region_rect
+		t.pixel_size = s.pixel_size
+		t.offset = s.offset
+		t.position = s.position + Vector3(toward.x, 0.0, toward.y) * 1.5
+		t.modulate = s.modulate * a.accent
 	_labels[a].position = Vector3(a.position.x, 138.0, a.position.y)

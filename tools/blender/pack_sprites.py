@@ -29,9 +29,11 @@ def _up(v, a=ALIGN):
     return (v + a - 1) // a * a
 
 
-def pack(colours, normals):
+def pack(colours, normals, tints=None):
     """colours/normals: lists of same-size RGBA images, one per frame.
-    Returns (colour atlas, normal atlas, rects) where rects[i] is
+    tints (optional): the same frames' player-colour parts, packed into a
+    third, full-size atlas with the same layout.
+    Returns (colour atlas, normal atlas, rects, tint atlas or None) where rects[i] is
     [x, y, w, h, offset_x, offset_y] (offset = where the trimmed rect sits
     inside the original frame)."""
     trims = []
@@ -61,18 +63,24 @@ def pack(colours, normals):
     height = _up(y + shelf_h, 64)
     atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     natlas = Image.new("RGBA", (width // NORMAL_SCALE, height // NORMAL_SCALE), (128, 128, 255, 0))
+    tatlas = Image.new("RGBA", (width, height), (0, 0, 0, 0)) if tints else None
     for i, r in enumerate(rects):
         t = trims[i]
         atlas.paste(colours[i].crop(t), (r[0], r[1]))
         n = normals[i].crop(t).resize((r[2] // NORMAL_SCALE, r[3] // NORMAL_SCALE), Image.LANCZOS)
         natlas.paste(n, (r[0] // NORMAL_SCALE, r[1] // NORMAL_SCALE))
-    return atlas, natlas, rects
+        if tints:
+            tatlas.paste(tints[i].crop(t), (r[0], r[1]))
+    return atlas, natlas, rects, tatlas
 
 
-def write(name, colours, normals, meta):
-    atlas, natlas, rects = pack(colours, normals)
+def write(name, colours, normals, meta, tints=None):
+    atlas, natlas, rects, tatlas = pack(colours, normals, tints)
     atlas.save(os.path.join(OUT_DIR, f"agent_{name}.png"), optimize=True)
     natlas.save(os.path.join(OUT_DIR, f"agent_{name}_n.png"), optimize=True)
+    if tatlas:
+        tatlas.save(os.path.join(OUT_DIR, f"agent_{name}_t.png"), optimize=True)
+        meta.setdefault("tints", {})[name] = f"res://assets/sprites/agent_{name}_t.png"
     meta.setdefault("rects", {})[name] = rects
     meta["packed"] = True
     meta["sheets"][name] = f"res://assets/sprites/agent_{name}.png"

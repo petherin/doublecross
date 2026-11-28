@@ -38,8 +38,14 @@ const SHOCK_FRY_TIME := 1.3
 ## How long a slip takes: the skid, feet flying up, and the fall back.
 const SLIP_TIME := 0.5
 const SPRITE_METRES := 1.95
+## Who you can be: the spy, or one of the other characters (their sprite
+## sheets have a second layer, tinted in the player's colour).
+const SKINS := ["spy", "alien", "monster", "robot"]
+## How each character's grunts and cries are pitched (times the seat's voice).
+const SKIN_VOICE := {"spy": 1.0, "alien": 1.35, "monster": 0.72, "robot": 0.88}
 static var _meta := {}
 static var _sheets := {}
+static var _tints := {}
 var world: World
 var room := Vector2i.ZERO
 var facing := 0.0
@@ -52,8 +58,12 @@ var is_local := false
 var move_input := Vector2.ZERO
 
 var display_name := "Agent"
-## Which sprite sheet to draw ("crimson" / "cobalt").
+## Which sprite sheet to draw ("crimson" / "cobalt", or a skin: "alien").
 var sheet_name := ""
+## The seat's colour name ("crimson"...), whatever the character.
+var team := ""
+## Which character this agent is drawn as (see SKINS).
+var skin := "spy"
 var accent := Color("ff5a5f")
 ## Shape that tells agents apart without relying on colour.
 var mark := "circle"
@@ -127,6 +137,14 @@ func configure(p_world: World, p_room: Vector2i, p_local: bool, style: Dictionar
 	mark = style.get("mark", "circle")
 	voice = style.get("voice", 1.0)
 	sheet_name = style.get("sheet", "")
+	team = sheet_name
+	skin = style.get("skin", "spy")
+	if skin != "spy":
+		if skin in SKINS and _load_meta().get("sheets", {}).has(skin):
+			sheet_name = skin
+		else:
+			skin = "spy"   # (not one this build has)
+	voice *= SKIN_VOICE[skin]
 
 
 func _physics_process(delta: float) -> void:
@@ -515,6 +533,32 @@ func _knocked_frame(anims: Dictionary) -> Array:
 	return []
 
 
+## The player-colour layer of this agent's sprite atlas (the same layout),
+## to draw over it tinted in the agent's colour; null for the spies.
+func tint_sheet() -> Texture2D:
+	if not _tints.has(sheet_name):
+		var m := _load_meta()
+		var tex: Texture2D = null
+		var tints: Dictionary = m.get("tints", {})
+		if tints.has(sheet_name) and ResourceLoader.exists(tints[sheet_name]):
+			var ct := CanvasTexture.new()
+			ct.diffuse_texture = load(tints[sheet_name])
+			var normals: Dictionary = m.get("normals", {})
+			if normals.has(sheet_name) and ResourceLoader.exists(normals[sheet_name]):
+				ct.normal_texture = load(normals[sheet_name])
+			tex = ct
+		_tints[sheet_name] = tex
+	return _tints[sheet_name]
+
+
+## The side-on crawling strip for the air-duct cut-away.
+func crawl_sheet_path() -> String:
+	var path := "res://assets/sprites/crawl_%s_%s.png" % [skin, team]
+	if skin == "spy" or not ResourceLoader.exists(path):
+		path = "res://assets/sprites/crawl_%s.png" % team
+	return path
+
+
 ## This agent's sprite atlas (with its normal map), for other views.
 func sprite_sheet() -> Texture2D:
 	return _sheet()
@@ -616,6 +660,10 @@ func _paint_sprite(ci: CanvasItem) -> void:
 		tint.a *= 0.4
 	ci.draw_set_transform(foot, tilt, Vector2(scale_f, scale_f * squash))
 	ci.draw_texture_rect_region(tex, Rect2(-anchor + offset, region.size), region, tint)
+	var tint_tex := tint_sheet()
+	if tint_tex != null:
+		# The character's player-colour parts (suit, coat, paintwork).
+		ci.draw_texture_rect_region(tint_tex, Rect2(-anchor + offset, region.size), region, tint * accent)
 	if xray:
 		_paint_skeleton(ci)
 	if has_case and not searching and attack_anim <= 0.0 and not ko:
