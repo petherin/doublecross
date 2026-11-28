@@ -2,6 +2,8 @@ extends Node2D
 ## A player-controlled agent. The tablet that owns it simulates movement and
 ## streams its state; the other tablet just shows the received state.
 
+## Emitted when the agent gloats (see shout()).
+signal taunted
 signal room_changed(room: Vector2i)
 signal exit_touched
 signal search_finished(room: Vector2i, idx: int)
@@ -40,6 +42,12 @@ const SLIP_TIME := 0.5
 const SPRITE_METRES := 1.95
 ## How long a taunt's speech bubble stays up.
 const TAUNT_TIME := 2.2
+## What agents shout when they gloat.
+const TAUNTS := [
+	"Ha! Too slow!", "Catch me if you can!", "Is that all you've got?", "Nice try, amateur!",
+	"Better luck next time!", "You'll never take me alive!", "Mine now!", "Ha ha ha!",
+	"Bye-bye!", "Was that a trap? Cute.",
+]
 ## Who you can be: the spy, or one of the other characters (their sprite
 ## sheets have a second layer, tinted in the player's colour).
 const SKINS := ["spy", "alien", "monster", "robot"]
@@ -686,6 +694,17 @@ func _paint_sprite(ci: CanvasItem) -> void:
 	if vent >= 0:
 		return
 	_paint_overlays(ci, foot, ko, SPRITE_HEIGHT + 24.0 if not (ko and ko_kind in ["DOWN", "SLIP"]) else 50.0)
+
+
+## Gloats on every device: line `line` of TAUNTS. Only the agent's own
+## device (or the host, for bots) may make it.
+@rpc("any_peer", "call_local", "reliable")
+func shout(line: int) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if (from > 1 and from != get_multiplayer_authority()) or out:
+		return
+	taunt(TAUNTS[posmod(line, TAUNTS.size())])
+	taunted.emit()
 
 
 ## Gloats: `line` in a speech bubble for a couple of seconds.

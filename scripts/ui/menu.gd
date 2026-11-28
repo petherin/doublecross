@@ -12,6 +12,7 @@ const Ui = preload("res://scripts/ui/ui.gd")
 const Style = preload("res://scripts/ui/style.gd")
 const Art = preload("res://scripts/render/art.gd")
 const Agent = preload("res://scripts/game/agent.gd")
+const Stats = preload("res://scripts/core/stats.gd")
 ## The host's colour: your disguise is shown in it on the case file.
 const CRIMSON := Color("ff5a5f")
 
@@ -230,6 +231,7 @@ func _ready() -> void:
 	# ---- Index tabs poking out of the bottom of the folder.
 	_content.add_child(_tab_button("HOW TO PLAY", Vector2(120, 744), _show_help))
 	_content.add_child(_tab_button("SETTINGS", Vector2(330, 744), _show_settings))
+	_content.add_child(_tab_button("CASE RECORD", Vector2(700, 744), _show_record))
 
 	# Every button types a key when pressed.
 	_hook_clicks(self)
@@ -633,6 +635,40 @@ func _slider_row(label_text: String, value: float, on_change: Callable) -> HBoxC
 			on_change.call(v))
 	row.add_child(sl)
 	return row
+
+
+## Your record on this device: totals, and commendations earned and still to earn.
+func _show_record() -> void:
+	var box := _open_overlay("YOUR CASE RECORD", 920.0)
+	var text := RichTextLabel.new()
+	text.bbcode_enabled = true
+	text.scroll_active = true
+	text.custom_minimum_size = Vector2(856, 430)
+	text.add_theme_font_size_override("normal_font_size", 19)
+	text.add_theme_font_size_override("bold_font_size", 19)
+	text.text = record_text(Stats.load_record())
+	box.add_child(text)
+	_done_button(box)
+
+
+## The case record as BBCode.
+static func record_text(rec: Dictionary) -> String:
+	var t: Dictionary = rec["totals"]
+	var out := "[b][color=#b3141f]SERVICE RECORD[/color][/b]\n[table=4]"
+	for row in Stats.TOTALS:
+		out += "[cell]%s  [/cell][cell][b]%d[/b]      [/cell]" % [row[1], int(t.get(row[0], 0))]
+	out += "[/table]\n"
+	if t.has("fastest"):
+		out += "Fastest escape: [b]%d:%02d[/b]\n" % [int(t["fastest"]) / 60, int(t["fastest"]) % 60]
+	var earned: Dictionary = rec["earned"]
+	out += "\n[b][color=#b3141f]COMMENDATIONS  (%d of %d)[/color][/b]\n" % [earned.size(), Stats.COMMENDATIONS.size()]
+	for id in Stats.COMMENDATIONS:
+		var c: Array = Stats.COMMENDATIONS[id]
+		if earned.has(id):
+			out += "[color=#1d6b34]✔ [b]%s[/b] — %s[/color]\n" % [c[0], c[1]]
+		else:
+			out += "[color=#8a8378]☐ %s — %s[/color]\n" % [c[0], c[1]]
+	return out
 
 
 func _show_help() -> void:

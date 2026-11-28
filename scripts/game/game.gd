@@ -72,12 +72,6 @@ const SLOW_FPS := 35.0
 const SLOW_TIME := 3.0
 ## Seconds between taunts.
 const TAUNT_COOLDOWN := 3.0
-## What agents shout when they gloat.
-const TAUNTS := [
-	"Ha! Too slow!", "Catch me if you can!", "Is that all you've got?", "Nice try, amateur!",
-	"Better luck next time!", "You'll never take me alive!", "Mine now!", "Ha ha ha!",
-	"Bye-bye!", "Was that a trap? Cute.",
-]
 
 const STYLES := [
 	{"name": "AGENT CRIMSON", "accent": Color("ff5a5f"), "sheet": "crimson", "mark": "circle", "voice": 1.0},
@@ -136,6 +130,12 @@ var spectating := false
 var solo := false
 ## Seconds of play so far (for the debrief's timeline).
 var elapsed := 0.0
+## Where the player's record is kept ("": the usual place; tests use their own).
+var record_path := ""
+## Commendations earned for the first time this match (shown at the end).
+var new_commendations: Array = []
+## The bots' level this match ("" if none).
+var bot_level := ""
 ## The host's rules for this match: "traps" each agent may have set at once,
 ## "cases" ("usual": one fewer than agents; "one") and "exit" ("shown", or
 ## "hidden" until you find it).
@@ -177,6 +177,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	ids = ids + bot_ids
 	ids.sort()
 	rules = p_rules
+	self.bot_level = bot_level
 	max_traps = clampi(int(rules.get("traps", MAX_TRAPS)), 1, 9)
 	world = World.new(seed_value, ids.size(), 1 if rules.get("cases", "usual") == "one" else -1)
 	# The clock grows with the base: the setting is for a 3x3 base.
@@ -221,6 +222,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 		a.hp = MAX_HP
 		a.recovered.connect(func(kind): _on_recovered(id, kind))
 		a.vent_moved.connect(func(entering): _on_vent_moved(a, entering))
+		a.taunted.connect(_on_taunted.bind(a))
 		if id == my_id:
 			local_agent = a
 		if not is_bot:
@@ -726,6 +728,7 @@ func do_vent(id: int, idx: int) -> void:
 	var dest: int = world.vents[idx]["link"]
 	a.enter_vent(idx)
 	if id == my_id:
+		presenter.count("vents")
 		var sheet := a.crawl_sheet_path()
 		var dog_sheet: Texture2D = null
 		if dog.owner_id == my_id and ResourceLoader.exists("res://assets/sprites/crawl_dog.png"):
@@ -840,19 +843,12 @@ func _try_taunt() -> void:
 
 ## Agent `id` gloats (a random line), on every device.
 func taunt(id: int) -> void:
-	_taunt.rpc(id, randi() % TAUNTS.size())
+	_agent_by_id[id].shout.rpc(randi() % Agent.TAUNTS.size())
 
 
-@rpc("any_peer", "call_local", "reliable")
-func _taunt(id: int, line: int) -> void:
-	# Players only taunt for themselves; the host for its bots too.
-	var from := multiplayer.get_remote_sender_id()
-	if from != 0 and from != 1 and _sender() != id:
-		return
-	var a := agent_of(id)
-	if a == null or a.out:
-		return
-	a.taunt(TAUNTS[posmod(line, TAUNTS.size())])
+func _on_taunted(a: Agent) -> void:
+	if a == local_agent:
+		presenter.count("taunts")
 	if a.room == watched.room:
 		Sound.play("haha", -3.0, false, 0.05, a.voice)
 
@@ -1197,4 +1193,5 @@ func game_over(winner: int, reason := "escape") -> void:
 		var w: Agent = _agent_by_id[winner]
 		if winner == my_id or w.room == watched.room:
 			Sound.play("haha", -2.0, false, 0.03, w.voice)
-	hud.show_end(winner, my_id, name, reason, multiplayer.is_server(), presenter.timeline)
+	new_commendations = presenter.file_record(winner, reason)
+	hud.show_end(winner, my_id, name, reason, multiplayer.is_server(), presenter.timeline, new_commendations)

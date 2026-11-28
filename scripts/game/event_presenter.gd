@@ -5,14 +5,60 @@ extends RefCounted
 
 const World = preload("res://scripts/core/world.gd")
 const Agent = preload("res://scripts/game/agent.gd")
+const Stats = preload("res://scripts/core/stats.gd")
 
 var game: Node
 ## The match so far, for the debrief: {"t": seconds in, "text", "col"}.
 var timeline: Array = []
+## What this device's player has done this match, for their record (Stats).
+var tally := {}
 
 
 func _init(p_game: Node) -> void:
 	game = p_game
+
+
+## Adds one to this match's count of `what` (for the player's record).
+func count(what: String, n := 1) -> void:
+	tally[what] = tally.get(what, 0) + n
+
+
+## The match is over: adds it to the player's record and returns the
+## commendations earned for the first time.
+func file_record(winner: int, reason: String) -> Array:
+	var m: Dictionary = tally.duplicate()
+	m["won"] = winner == game.my_id
+	m["escaped"] = winner == game.my_id and reason == "escape"
+	m["seconds"] = game.elapsed
+	m["skin"] = game.local_agent.skin
+	m["bots"] = game.bot_level
+	return Stats.record(m, game.record_path if game.record_path != "" else Stats.PATH)
+
+
+## Counts what the event means for this device's player.
+func _tally(e: Dictionary) -> void:
+	var me: int = game.my_id
+	var pid: int = e.get("pid", 0)
+	match e.get("type", ""):
+		"search":
+			if pid != me:
+				return
+			if e.get("nacho", false):
+				count("nacho")
+			if str(e.get("found", "")) in World.INTEL:
+				count("items")
+			if str(e.get("disarmed", "")) != "":
+				count("defused")
+		"ko":
+			if e.get("owner", 0) == me:
+				count("own_trap" if pid == me else "trapped")
+		"down":
+			if pid == me:
+				count("taken_out")
+				if e.get("kind", "") == "slip":
+					count("slips")
+			elif e.get("by", 0) == me:
+				count("takedowns")
 
 
 ## Adds a line to the timeline, about agent `a`.
@@ -162,6 +208,7 @@ func _kennel(e: Dictionary, pid: int, me: bool, col: Color) -> void:
 ## Applies one match event on this device: animations, toasts, flashes and sounds.
 func present(e: Dictionary) -> void:
 	_record(e)
+	_tally(e)
 	var pid: int = e.get("pid", 0)
 	var me: bool = pid == game.my_id
 	_sound(e, me)
