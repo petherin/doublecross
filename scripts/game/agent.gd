@@ -4,6 +4,8 @@ extends Node2D
 
 ## Emitted when the agent gloats (see shout()).
 signal taunted
+## Host: this agent's player wants to use a gadget (see request_gadget()).
+signal gadget_requested(gadget: String)
 signal room_changed(room: Vector2i)
 signal exit_touched
 signal search_finished(room: Vector2i, idx: int)
@@ -40,6 +42,10 @@ const SHOCK_FRY_TIME := 1.3
 ## How long a slip takes: the skid, feet flying up, and the fall back.
 const SLIP_TIME := 0.5
 const SPRITE_METRES := 1.95
+## How long a smoke bomb hides you, and how long glue slows you (and to what).
+const SMOKE_TIME := 8.0
+const GLUE_TIME := 6.0
+const GLUE_SLOW := 0.3
 ## How long a taunt's speech bubble stays up.
 const TAUNT_TIME := 2.2
 ## What agents shout when they gloat.
@@ -68,6 +74,12 @@ var celebrating := false
 ## standing still, the agent does its victory jig).
 var taunt_time := 0.0
 var taunt_line := ""
+## This device's player's own agent (so it can still see itself in smoke).
+var yours := false
+## Counts down while hidden by a smoke bomb: rivals don't see you.
+var hidden_time := 0.0
+## Counts down while stuck in a glue trap: you can barely move.
+var glue_time := 0.0
 var is_local := false
 var move_input := Vector2.ZERO
 
@@ -179,6 +191,8 @@ func _physics_process(delta: float) -> void:
 		_walk += delta * (15.0 if running else 12.0)
 	attack_anim = maxf(0.0, attack_anim - delta)
 	taunt_time = maxf(0.0, taunt_time - delta)
+	hidden_time = maxf(0.0, hidden_time - delta)
+	glue_time = maxf(0.0, glue_time - delta)
 	_vent_fx = maxf(0.0, _vent_fx - delta)
 	_pop_fx = maxf(0.0, _pop_fx - delta)
 	if ko_time <= 0.0:
@@ -312,7 +326,7 @@ func _local_move(delta: float) -> void:
 				trap_finished.emit(_trap_info)
 			else:
 				search_finished.emit(_search_room, _search_idx)
-	var v := move_input.limit_length(1.0) * SPEED
+	var v := move_input.limit_length(1.0) * SPEED * (GLUE_SLOW if glue_time > 0.0 else 1.0)
 	if frozen or searching or ko_time > 0.0 or vent >= 0:
 		v = Vector2.ZERO
 	moving = v.length() > 25.0
@@ -472,8 +486,10 @@ func forget_updates() -> void:
 ## Draws this agent onto the room renderer `ci` (so it can be depth-sorted
 ## with the furniture), using the Blender-rendered sprite sheet if there is one.
 func paint(ci: CanvasItem) -> void:
-	if out:
+	if out or (hidden_time > 0.0 and not yours):
 		return
+	if glue_time > 0.0:
+		_paint_glue(ci)
 	if _sheet() != null:
 		_paint_sprite(ci)
 
@@ -673,6 +689,8 @@ func _paint_sprite(ci: CanvasItem) -> void:
 		tint.a = 0.35 if int(Time.get_ticks_msec() / 90) % 2 == 0 else 0.85
 	if away:
 		tint.a *= 0.4
+	if hidden_time > 0.0:
+		tint.a *= 0.35   # (only you see yourself in the smoke)
 	ci.draw_set_transform(foot, tilt, Vector2(scale_f, scale_f * squash))
 	ci.draw_texture_rect_region(tex, Rect2(-anchor + offset, region.size), region, tint)
 	var tint_tex := tint_sheet()
@@ -694,6 +712,28 @@ func _paint_sprite(ci: CanvasItem) -> void:
 	if vent >= 0:
 		return
 	_paint_overlays(ci, foot, ko, SPRITE_HEIGHT + 24.0 if not (ko and ko_kind in ["DOWN", "SLIP"]) else 50.0)
+
+
+## Asks the host to use a gadget (sent to the host's copy of this agent).
+@rpc("any_peer", "call_local", "reliable")
+func request_gadget(gadget: String) -> void:
+	var from := multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and (from <= 1 or from == get_multiplayer_authority()):
+		gadget_requested.emit(gadget)
+
+
+## A sticky yellow puddle round the feet, with strings of glue.
+func _paint_glue(ci: CanvasItem) -> void:
+	var foot := World.iso(position)
+	var a := minf(1.0, glue_time)
+	ci.draw_set_transform(foot, 0.0, Vector2(1.0, 0.5))
+	ci.draw_circle(Vector2.ZERO, 46.0, Color(0.95, 0.82, 0.25, 0.75 * a))
+	ci.draw_circle(Vector2(-14, -6), 18.0, Color(1.0, 0.95, 0.6, 0.6 * a))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for i in 3:
+		var x := -12.0 + i * 12.0
+		ci.draw_line(foot + Vector2(x, 0), foot + Vector2(x * 0.6, -18.0 - 6.0 * sin(_walk + i)),
+				Color(0.95, 0.85, 0.3, 0.7 * a), 2.0)
 
 
 ## Gloats on every device: line `line` of TAUNTS. Only the agent's own

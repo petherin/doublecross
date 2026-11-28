@@ -200,7 +200,7 @@ func update_view(me: Agent, agents: Array, highlight: int, delta: float) -> void
 	for a: Agent in agents:
 		if a == me:
 			continue
-		var show := a.room == room and not a.out and a.vent < 0
+		var show := a.room == room and not a.out and a.vent < 0 and a.hidden_time <= 0.0
 		if show and not _cutouts.has(a):
 			_add_cutout(a)
 		if _cutouts.has(a):

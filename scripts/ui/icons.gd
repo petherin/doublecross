@@ -124,7 +124,7 @@ static func draw(ci: CanvasItem, item: String, c: Vector2, s: float, lit := true
 			var fs := int(0.36 * s)
 			var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			ci.draw_string(f, c + Vector2(-w / 2.0, 0.07 * s), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, k.call(Color("b3141f")))
-		"SMOKE":
+		"SMOKE BOMB":
 			# A grey smoke grenade with a puff coming off it.
 			ci.draw_circle(c + Vector2(-0.12, 0.14) * s, 0.24 * s, k.call(Color("6b7280")))
 			ci.draw_rect(Rect2(c + Vector2(-0.2, -0.16) * s, Vector2(0.16, 0.1) * s), k.call(Color("3a3f48")))

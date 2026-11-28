@@ -8,6 +8,7 @@ signal rematch_requested
 signal briefing_done
 signal crawl_pressed
 signal taunt_pressed
+signal gadget_pressed
 signal trap_chosen(kind: String)
 signal attack_pressed
 signal fire_pressed
@@ -35,10 +36,15 @@ var trap_button: ActionButton
 var attack_button: ActionButton
 var crawl_button: ActionButton
 var taunt_button: ActionButton
+## Uses the smoke bomb or bug you're carrying (shown only while you have one).
+var gadget_button: ActionButton
 var fire_button: ActionButton
 var throw_button: ActionButton
 ## False while the exit's hidden (a host's rule) and you've not found it yet.
 var exit_known := true
+## The room you've bugged (or (-1, -1)), and the colours of who's in it.
+var bug_room := Vector2i(-1, -1)
+var bug_marks: Array = []
 var _known_vents: Array = []
 var _status: Control
 var _clock_mine := 0.0
@@ -120,6 +126,12 @@ func setup(p_world: World, who: String, accent: Color) -> void:
 	fire_button.pressed.connect(func(): fire_pressed.emit())
 	add_child(fire_button)
 
+	gadget_button = ActionButton.new()
+	gadget_button.accent = Color("5dff8a")
+	gadget_button.radius = 42.0
+	gadget_button.visible = false
+	gadget_button.pressed.connect(func(): gadget_pressed.emit())
+	add_child(gadget_button)
 	taunt_button = ActionButton.new()
 	taunt_button.label = "TAUNT"
 	taunt_button.icon = "TAUNT"
@@ -147,7 +159,7 @@ func setup(p_world: World, who: String, accent: Color) -> void:
 	trap_button.radius = 50.0
 	trap_button.pressed.connect(_toggle_trap_menu)
 	add_child(trap_button)
-	for kind in ["BOMB", "SPRING", "WIRE", "SHOCK"]:
+	for kind in ["BOMB", "SPRING", "WIRE", "SHOCK", "GLUE"]:
 		var b := ActionButton.new()
 		b.label = kind
 		b.icon = kind
@@ -171,7 +183,7 @@ func setup(p_world: World, who: String, accent: Color) -> void:
 
 	_inventory = Control.new()
 	_inventory.position = Vector2(196, 6)
-	_inventory.size = Vector2(420, 48)
+	_inventory.size = Vector2(500, 48)
 	_inventory.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_inventory.draw.connect(_draw_inventory)
 	add_child(_inventory)
@@ -376,12 +388,13 @@ func _layout() -> void:
 	_place(crawl_button, Vector2(L.x - 238, L.y - 352))
 	_place(throw_button, Vector2(L.x - 92, L.y - 400))
 	_place(taunt_button, Vector2(L.x - 214, L.y - 470))
+	_place(gadget_button, Vector2(L.x - 350, L.y - 410))
 	# Trap options fan out to the left of the TRAP button.
 	var spots := [
 		Vector2(L.x - 380, L.y - 72), Vector2(L.x - 392, L.y - 178), Vector2(L.x - 345, L.y - 280),
-		Vector2(L.x - 500, L.y - 120),
+		Vector2(L.x - 500, L.y - 120), Vector2(L.x - 470, L.y - 240),
 	]
-	var kinds := ["BOMB", "SPRING", "WIRE", "SHOCK"]
+	var kinds := ["BOMB", "SPRING", "WIRE", "SHOCK", "GLUE"]
 	for i in kinds.size():
 		_place(_trap_options[kinds[i]], spots[i])
 	_status.position = Vector2(0, 60)
@@ -419,6 +432,24 @@ func set_inventory(items: Array, has_case: bool, gadgets: Array = []) -> void:
 	_inventory.queue_redraw()
 
 
+## Your bug's room on the map, with a dot in each colour it hears.
+func set_bug(room: Vector2i, marks: Array) -> void:
+	if room != bug_room or marks != bug_marks:
+		bug_room = room
+		bug_marks = marks
+		_minimap.queue_redraw()
+
+
+## Shows the gadget button for `gadget` (a smoke bomb or bug), or hides it ("").
+func set_gadget(gadget: String, usable: bool) -> void:
+	gadget_button.visible = gadget != ""
+	if gadget != "" and gadget_button.icon != gadget:
+		gadget_button.icon = gadget
+		gadget_button.label = "SMOKE" if gadget == World.SMOKE else "PLANT BUG"
+		gadget_button.queue_redraw()
+	gadget_button.enabled = usable
+
+
 ## Which traps can be set right here (furniture traps / a doorway tripwire).
 func set_trap_options(furniture: bool, door: bool) -> void:
 	trap_button.enabled = furniture or door
@@ -426,6 +457,7 @@ func set_trap_options(furniture: bool, door: bool) -> void:
 	_trap_options["SPRING"].enabled = furniture
 	_trap_options["WIRE"].enabled = door
 	_trap_options["SHOCK"].enabled = furniture
+	_trap_options["GLUE"].enabled = furniture
 	if _trap_menu_open:
 		_trap_menu_timer -= get_process_delta_time()
 		if _trap_menu_timer <= 0.0 or not trap_button.enabled:
@@ -460,7 +492,8 @@ func set_facing(angle: float) -> void:
 ## Once you're out: hides your controls and says whose mission you're
 ## watching; the view button moves you on to the next agent.
 func set_watching(agent_name: String, col: Color) -> void:
-	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button, joystick]:
+	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button,
+			gadget_button, joystick]:
 		b.visible = false
 	_close_trap_menu()
 	_view_button.text = "NEXT AGENT"
@@ -512,10 +545,10 @@ func show_duct(crawl_sheet: Texture2D, seconds: float, dog_sheet: Texture2D = nu
 ## Sizes the room-name plate to the name, centred in the space in the top bar.
 func _fit_room_label() -> void:
 	var L := _area()
-	var space := maxf(0.0, L.x - 620 - (442 if _pause_button.visible else 340))
+	var space := maxf(0.0, L.x - 650 - (442 if _pause_button.visible else 340))
 	var w := Style.stencil().get_string_size(_room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 40
 	_room_label.size = Vector2(minf(space, w), 42)
-	_room_label.position = Vector2(620 + (space - _room_label.size.x) / 2.0, 9)
+	_room_label.position = Vector2(650 + (space - _room_label.size.x) / 2.0, 9)
 	_room_label.visible = space > 160
 
 
@@ -563,7 +596,8 @@ func _process(delta: float) -> void:
 ## The case-file debrief at the end of the match.
 func show_end(winner: int, my_id: int, winner_name: String, reason: String, can_rematch: bool,
 		timeline: Array = [], commendations: Array = []) -> void:
-	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button, joystick]:
+	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button,
+			gadget_button, joystick]:
 		b.visible = false
 	_watching.visible = false
 	_close_trap_menu()
@@ -587,7 +621,7 @@ func show_briefing(agent_name: String, rivals: String, minutes: int) -> void:
 func _draw_inventory() -> void:
 	var slots: Array = World.INTEL + [World.BRIEFCASE]
 	for i in slots.size():
-		var c := Vector2(24 + i * 50, 24)
+		var c := Vector2(24 + i * 47, 24)
 		var item: String = slots[i]
 		var have := _held.has(item) or (item == World.BRIEFCASE and _has_case)
 		_inventory.draw_circle(c, 22, Color(1, 1, 1, 0.12 if have else 0.04))
@@ -597,11 +631,12 @@ func _draw_inventory() -> void:
 		if i == World.INTEL.size() - 1:
 			_inventory.draw_line(Vector2(c.x + 25, 6), Vector2(c.x + 25, 42), Color(1, 1, 1, 0.2), 1.0)
 	# Tool belt: smaller gadget icons.
-	var x0 := 24 + slots.size() * 50 + 4
+	var x0 := 24 + slots.size() * 47 + 4
 	_inventory.draw_line(Vector2(x0 - 25, 6), Vector2(x0 - 25, 42), Color(1, 1, 1, 0.2), 1.0)
-	for i in World.GADGETS.size():
-		var g: String = World.GADGETS[i]
-		var c := Vector2(x0 + i * 38, 24)
+	var belt: Array = World.GADGETS + World.ACTIVE_GADGETS
+	for i in belt.size():
+		var g: String = belt[i]
+		var c := Vector2(x0 + i * 34, 24)
 		var have := _gadgets.has(g)
 		_inventory.draw_circle(c, 16, Color(1, 1, 1, 0.12 if have else 0.04))
 		if have:
@@ -624,6 +659,13 @@ func _draw_minimap() -> void:
 			if not here and Vector2i(x, y) == world.exit_room and exit_known:
 				col = Color("5dff8a", 0.55)
 			_minimap.draw_colored_polygon(pts, col)
+			if Vector2i(x, y) == bug_room:
+				# Your bug: a green outline, and a dot for each agent it hears.
+				var ring := pts.duplicate()
+				ring.append(pts[0])
+				_minimap.draw_polyline(ring, Color("5dff8a"), 1.5, true)
+				for k in bug_marks.size():
+					_minimap.draw_circle(c + Vector2((k - (bug_marks.size() - 1) / 2.0) * 3.5, 0), 1.8, bug_marks[k])
 	# First person: an arrow in your room pointing the way you're looking.
 	if not is_nan(_facing):
 		var c := origin + Vector2((_room.x - _room.y) * a, (_room.x + _room.y) * a * 0.5 + a * 0.5)

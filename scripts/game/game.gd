@@ -26,6 +26,7 @@ const Referee = preload("res://scripts/game/referee.gd")
 const Tips = preload("res://scripts/game/tips.gd")
 const EventPresenter = preload("res://scripts/game/event_presenter.gd")
 const Dog = preload("res://scripts/game/dog.gd")
+const Gadgets = preload("res://scripts/game/gadgets.gd")
 
 ## How fast left/right turns you in first person (radians a second).
 const FP_TURN_SPEED := 2.6
@@ -120,6 +121,7 @@ var fp: FpView
 var first_person := false
 ## Nacho, the base's dog.
 var dog: Dog
+var gadgets := Gadgets.new(self)
 ## What he's left behind: [{room, pos}]. They stay put, and anyone who treads
 ## in one slips and is taken out.
 var turds: Array = []
@@ -222,7 +224,9 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 		a.hp = MAX_HP
 		a.recovered.connect(func(kind): _on_recovered(id, kind))
 		a.vent_moved.connect(func(entering): _on_vent_moved(a, entering))
-		a.taunted.connect(_on_taunted.bind(a))
+		a.taunted.connect(presenter.taunted.bind(a))
+		a.gadget_requested.connect(func(g): referee.handle_gadget(id, g))
+		a.yours = id == my_id
 		if id == my_id:
 			local_agent = a
 		if not is_bot:
@@ -270,6 +274,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	hud.fire_pressed.connect(_try_fire)
 	hud.throw_pressed.connect(_try_throw)
 	hud.taunt_pressed.connect(_try_taunt)
+	hud.gadget_pressed.connect(gadgets.use)
 	hud.view_pressed.connect(toggle_view)
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	hud.resumed.connect(_set_paused.bind(false))
@@ -383,6 +388,7 @@ func _process(delta: float) -> void:
 	if not over:
 		elapsed += delta
 	_watch_contact()
+	gadgets.tick()
 	_melee_cd -= delta
 	_dart_cd -= delta
 	_throw_cd -= delta
@@ -415,16 +421,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_echo():
 		return
+	for kind in World.TRAP_NAMES:
+		if event.is_action_pressed("trap_" + kind.to_lower()):
+			_try_trap(kind)
+			return
 	if event.is_action_pressed("search"):
 		_try_search()
-	elif event.is_action_pressed("trap_bomb"):
-		_try_trap("BOMB")
-	elif event.is_action_pressed("trap_spring"):
-		_try_trap("SPRING")
-	elif event.is_action_pressed("trap_wire"):
-		_try_trap("WIRE")
-	elif event.is_action_pressed("trap_shock"):
-		_try_trap("SHOCK")
+	elif event.is_action_pressed("use_gadget"):
+		gadgets.use()
 	elif event.is_action_pressed("attack"):
 		_try_melee()
 	elif event.is_action_pressed("crawl"):
@@ -703,7 +707,9 @@ func _on_exit_touched() -> void:
 	if over or _exit_cooldown > 0.0:
 		return
 	_exit_cooldown = 2.0
-	var missing := missing_intel(my_id)
+	# (What you hold as far as you know: a decoy passes for the real thing.)
+	var held: Array = inventories[my_id]["items"].map(World.shown_item)
+	var missing := World.INTEL.filter(func(i): return not held.has(i))
 	if missing.is_empty():
 		request_escape.rpc_id(1)
 	else:
@@ -792,7 +798,7 @@ func rival_near(a: Agent, reach: float) -> Agent:
 	var best: Agent = null
 	var best_d := reach
 	for o in agents:
-		if o == a or o.out or o.away or o.room != a.room or o.ko_time > 0.0 or o.vent >= 0:
+		if o == a or o.out or o.away or o.hidden_time > 0.0 or o.room != a.room or o.ko_time > 0.0 or o.vent >= 0:
 			continue
 		var d := a.position.distance_to(o.position)
 		if d < best_d:
@@ -844,13 +850,6 @@ func _try_taunt() -> void:
 ## Agent `id` gloats (a random line), on every device.
 func taunt(id: int) -> void:
 	_agent_by_id[id].shout.rpc(randi() % Agent.TAUNTS.size())
-
-
-func _on_taunted(a: Agent) -> void:
-	if a == local_agent:
-		presenter.count("taunts")
-	if a.room == watched.room:
-		Sound.play("haha", -3.0, false, 0.05, a.voice)
 
 
 func _try_throw() -> void:
@@ -1163,7 +1162,7 @@ func sync_state(p_contents: Dictionary, p_inventories: Dictionary, p_traps: Dict
 			mine[k] = traps[k]["kind"]
 	view.my_traps = mine
 	var inv: Dictionary = inventories[my_id]
-	hud.set_inventory(inv["items"], inv["case"], inv["gadgets"])
+	hud.set_inventory(inv["items"].map(World.shown_item), inv["case"], inv["gadgets"])
 	presenter.present(event)
 	for b in bots.values():
 		b.on_event(event)

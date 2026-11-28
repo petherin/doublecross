@@ -61,6 +61,9 @@ func handle_search(pid: int, room: Vector2i, idx: int) -> void:
 	if game.traps.has(key):
 		var kind: String = game.traps[key]["kind"]
 		var remedy: String = World.TRAPS[kind]
+		if kind == "GLUE":
+			_glue(pid, key, room)
+			return
 		if inv["gadgets"].has(remedy):
 			disarmed = kind
 			game.traps.erase(key)
@@ -72,7 +75,9 @@ func handle_search(pid: int, room: Vector2i, idx: int) -> void:
 	var left := ""
 	var spare := false
 	game.contents.erase(key)
-	if found in World.GADGETS:
+	if found == World.DECOY or found.begins_with(World.DECOY + ":"):
+		found = _decoy_for(pid)
+	if found in World.GADGETS or found in World.ACTIVE_GADGETS:
 		inv["gadgets"].append(found)
 	elif found == World.BRIEFCASE:
 		if inv["case"]:
@@ -133,10 +138,48 @@ func handle_door(pid: int, from_room: Vector2i, dir: int) -> void:
 
 
 func handle_escape(pid: int) -> void:
-	if game.over:
+	if game.over or not game.inventories.has(pid):
 		return
-	if game.inventories.has(pid) and game.missing_intel(pid).is_empty():
+	if game.missing_intel(pid).is_empty():
 		game.game_over.rpc(pid, "escape")
+		return
+	# Trying to leave with a decoy: it's exposed as a fake, and it's gone.
+	var items: Array = game.inventories[pid]["items"]
+	var fakes := items.filter(func(i): return str(i).begins_with(World.DECOY + ":"))
+	if not fakes.is_empty():
+		for f in fakes:
+			items.erase(f)
+		game.broadcast({"type": "decoy", "pid": pid, "fake": World.shown_item(fakes[0])})
+
+
+## Uses one of the gadgets you choose when to use (World.ACTIVE_GADGETS).
+func handle_gadget(pid: int, gadget: String) -> void:
+	var a: Agent = game.agent_of(pid)
+	if game.over or a == null or a.out or a.ko_time > 0.0 or a.vent >= 0:
+		return
+	var inv: Dictionary = game.inventories[pid]
+	if not gadget in World.ACTIVE_GADGETS or not inv["gadgets"].has(gadget):
+		return
+	inv["gadgets"].erase(gadget)   # used up
+	var kind := "smoke" if gadget == World.SMOKE else "bug"
+	game.broadcast({"type": kind, "pid": pid, "room": a.room, "pos": a.position})
+
+
+## A decoy as finder `pid` sees it: one of the bits of intel they're missing.
+func _decoy_for(pid: int) -> String:
+	var missing: Array = game.missing_intel(pid)
+	var held: Array = game.inventories[pid]["items"]
+	for m in missing:
+		if not held.has(World.DECOY + ":" + m):
+			return World.DECOY + ":" + m
+	return World.DECOY + ":" + World.INTEL[_rng.randi_range(0, World.INTEL.size() - 1)]
+
+
+## Stuck in a glue trap: slowed right down for a while (nothing lost).
+func _glue(pid: int, key: String, room: Vector2i) -> void:
+	var trap: Dictionary = game.traps[key]
+	game.traps.erase(key)
+	game.broadcast({"type": "glued", "pid": pid, "owner": trap["owner"], "room": room, "key": key})
 
 
 func handle_fire(pid: int) -> void:

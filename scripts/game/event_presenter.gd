@@ -18,6 +18,14 @@ func _init(p_game: Node) -> void:
 	game = p_game
 
 
+## Agent `a` gloated: a laugh if you're in the room (and it counts, if it's you).
+func taunted(a: Agent) -> void:
+	if a == game.local_agent:
+		count("taunts")
+	if a.room == game.watched.room:
+		Sound.play("haha", -3.0, false, 0.05, a.voice)
+
+
 ## Adds one to this match's count of `what` (for the player's record).
 func count(what: String, n := 1) -> void:
 	tally[what] = tally.get(what, 0) + n
@@ -49,7 +57,7 @@ func _tally(e: Dictionary) -> void:
 				count("items")
 			if str(e.get("disarmed", "")) != "":
 				count("defused")
-		"ko":
+		"ko", "glued":
 			if e.get("owner", 0) == me:
 				count("own_trap" if pid == me else "trapped")
 		"down":
@@ -123,8 +131,51 @@ func _record(e: Dictionary) -> void:
 			note(who, "ran out of time" if e["reason"] == "time" else "left the mission")
 		"away":
 			note(who, "lost contact")
+		"glued":
+			var owner: Agent = game.agent_of(e["owner"])
+			note(who, "got stuck in their own glue" if owner == who else "got stuck in %s's glue" % short_name(owner))
+		"decoy":
+			note(who, "tried to escape with decoy intel")
 		"back":
 			note(who, "got back in contact")
+
+
+## Glue traps, smoke bombs, bugs and decoys.
+func _gadget(e: Dictionary, me: bool, col: Color, warn: Color) -> void:
+	var who: Agent = game.agent_of(e["pid"])
+	var here: bool = e.get("room", who.room) == game.watched.room
+	match e["type"]:
+		"glued":
+			who.glue_time = Agent.GLUE_TIME
+			who.cancel_busy()
+			if here:
+				Sound.play("slip", -6.0, false, 0.1, 0.7)
+			if me:
+				game.hud.toast("Stuck in a GLUE TRAP! You can barely move.", warn, 3.0)
+			elif e["owner"] == game.my_id:
+				game.hud.toast("%s is stuck in your glue!" % who.display_name, col, 2.5)
+		"smoke":
+			who.hidden_time = Agent.SMOKE_TIME
+			game.view.add_effect("SMOKE", e["room"], e["pos"])
+			if here:
+				Sound.play("poof", -2.0, false, 0.05, 0.6)
+			if me:
+				game.hud.toast("Smoke! Nobody can see you for %d seconds." % int(Agent.SMOKE_TIME), col, 2.5)
+			elif here:
+				game.hud.toast("%s vanished in a cloud of smoke!" % who.display_name, col, 2.5)
+		"bug":
+			if me:
+				game.gadgets.planted(e["room"])
+				Sound.play("click", -4.0)
+				game.hud.toast("Bug planted in the %s. Your map shows who comes and goes."
+						% game.world.rooms[e["room"]]["name"], col, 3.0)
+		"decoy":
+			if me:
+				Sound.play("locked", -2.0)
+				game.hud.flash(Color("ffd23f"))
+				game.hud.toast("The %s was a DECOY! The real one's still out there." % e["fake"], warn, 4.0)
+			elif who.room == game.watched.room:
+				game.hud.toast("%s fell for a decoy!" % who.display_name, col, 2.5)
 
 
 ## A device dropping out of the match, and coming back.
@@ -221,7 +272,8 @@ func present(e: Dictionary) -> void:
 				return
 			if not me:
 				return
-			var found: String = e["found"]
+			# (A decoy looks just like the real thing to whoever finds it.)
+			var found: String = World.shown_item(e["found"])
 			var idx := int(str(e["key"]).get_slice(",", 2))
 			if found != "" and not e.get("spare", false):
 				game.view.show_found(idx, found)
@@ -230,6 +282,10 @@ func present(e: Dictionary) -> void:
 				msg = "Defused a %s with your %s!  " % [World.TRAP_NAMES[e["disarmed"]], World.TRAPS[e["disarmed"]]]
 			if found == "":
 				game.hud.toast(msg + "Nothing here.", col if msg != "" else Color(1, 1, 1, 0.8), 2.0 if msg != "" else 1.2)
+			elif found == World.SMOKE:
+				game.hud.toast(msg + "Found a SMOKE BOMB! Use it to vanish from sight for a few seconds.", col, 3.5)
+			elif found == World.BUG:
+				game.hud.toast(msg + "Found a BUG! Plant it in a room to see who comes and goes.", col, 3.5)
 			elif found in World.GADGETS:
 				game.hud.toast(msg + "Found the %s! It beats a %s." % [found, World.TRAP_NAMES[_trap_for(found)]], col, 3.0)
 			elif found == World.BRIEFCASE and e.get("spare", false):
@@ -238,7 +294,7 @@ func present(e: Dictionary) -> void:
 				game.hud.toast(msg + "Found a BRIEFCASE! Now you can carry everything.", col)
 			elif e["left"] != "":
 				var full := "Found the %s, but your hands are full,\nso you left the %s here. Find a briefcase!"
-				game.hud.toast(msg + full % [found, e["left"]], warn, 4.0)
+				game.hud.toast(msg + full % [found, World.shown_item(e["left"])], warn, 4.0)
 			else:
 				var n: int = game.inventories[game.my_id]["items"].size()
 				var line := "Found the %s!  (%d/%d)" % [found, n, World.INTEL.size()]
@@ -307,6 +363,8 @@ func present(e: Dictionary) -> void:
 				game.hud.toast("You took out %s! They lose %ds." % [victim.display_name, int(game.DOWN_PENALTY)], col, 3.0)
 		"away", "back", "rejoined":
 			_contact(e, me, col)
+		"glued", "smoke", "bug", "decoy":
+			_gadget(e, me, col, warn)
 		"out":
 			var who: Agent = game.agent_of(pid)
 			who.frozen = true
