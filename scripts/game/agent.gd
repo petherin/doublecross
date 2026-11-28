@@ -38,6 +38,8 @@ const SHOCK_FRY_TIME := 1.3
 ## How long a slip takes: the skid, feet flying up, and the fall back.
 const SLIP_TIME := 0.5
 const SPRITE_METRES := 1.95
+## How long a taunt's speech bubble stays up.
+const TAUNT_TIME := 2.2
 ## Who you can be: the spy, or one of the other characters (their sprite
 ## sheets have a second layer, tinted in the player's colour).
 const SKINS := ["spy", "alien", "monster", "robot"]
@@ -54,6 +56,10 @@ var moving := false
 var running := false
 ## Plays the victory animation (set when this agent wins).
 var celebrating := false
+## Gloating: counts down while the taunt's speech bubble shows (and, while
+## standing still, the agent does its victory jig).
+var taunt_time := 0.0
+var taunt_line := ""
 var is_local := false
 var move_input := Vector2.ZERO
 
@@ -164,6 +170,7 @@ func _physics_process(delta: float) -> void:
 	if moving or searching:
 		_walk += delta * (15.0 if running else 12.0)
 	attack_anim = maxf(0.0, attack_anim - delta)
+	taunt_time = maxf(0.0, taunt_time - delta)
 	_vent_fx = maxf(0.0, _vent_fx - delta)
 	_pop_fx = maxf(0.0, _pop_fx - delta)
 	if ko_time <= 0.0:
@@ -506,7 +513,7 @@ func _sprite_frame() -> Array:
 		return ["trap", int(_walk * 0.8) % int(anims["trap"]["count"])]
 	if searching:
 		return ["search", int(_walk * 0.6) % 4]
-	if celebrating and m["anims"].has("victory"):
+	if (celebrating or (taunt_time > 0.0 and not moving)) and m["anims"].has("victory"):
 		return ["victory", int(Time.get_ticks_msec() / 110) % int(m["anims"]["victory"]["count"])]
 	if moving:
 		var anim := "run" if running and m["anims"].has("run") else "walk"
@@ -681,6 +688,25 @@ func _paint_sprite(ci: CanvasItem) -> void:
 	_paint_overlays(ci, foot, ko, SPRITE_HEIGHT + 24.0 if not (ko and ko_kind in ["DOWN", "SLIP"]) else 50.0)
 
 
+## Gloats: `line` in a speech bubble for a couple of seconds.
+func taunt(line: String) -> void:
+	taunt_line = line
+	taunt_time = TAUNT_TIME
+
+
+func _paint_bubble(ci: CanvasItem, at: Vector2, text: String, alpha: float) -> void:
+	var font := ThemeDB.fallback_font
+	var size := int(17 * Ui.scale())
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var box := Rect2(at + Vector2(-w / 2.0 - 10.0, -size - 8.0), Vector2(w + 20.0, size + 14.0))
+	var paper := Color(0.97, 0.95, 0.9, 0.95 * alpha)
+	ci.draw_rect(box.grow(2.0), Color(0, 0, 0, 0.7 * alpha))
+	ci.draw_rect(box, paper)
+	ci.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, 6), at + Vector2(6, 6), at + Vector2(-2, 18)]), paper)
+	ci.draw_string(font, Vector2(box.position.x + 10.0, box.end.y - 9.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+			Color(0.7, 0.08, 0.12, alpha))
+
+
 ## Name tag, health pips, smoke, dizzy stars and the search bubble.
 ## Muck all over (lying down: along the body), a stink rising and a few
 ## flies buzzing round.
@@ -760,6 +786,9 @@ func _paint_overlays(ci: CanvasItem, foot: Vector2, ko: bool, top := 104.0) -> v
 		var pip := foot + Vector2((i - (max_hp - 1) / 2.0) * 12.0, -top + 6.0)
 		ci.draw_circle(pip, 4.0, Color(0, 0, 0, 0.6))
 		ci.draw_circle(pip, 3.0, accent if i < hp else Color(1, 1, 1, 0.15))
+
+	if taunt_time > 0.0 and taunt_line != "":
+		_paint_bubble(ci, foot + Vector2(0, -top - 30.0), taunt_line, minf(1.0, taunt_time * 3.0))
 
 	# Smeared in Nacho's mess: brown splodges, a green whiff and flies.
 	if muck > 0.05:

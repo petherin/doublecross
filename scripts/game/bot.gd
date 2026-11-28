@@ -123,6 +123,10 @@ func _think_pause() -> void:
 ## Called by the game for everything that happens in the match.
 func on_event(e: Dictionary) -> void:
 	var pid: int = e.get("pid", 0)
+	# Gloat now and then after taking someone out (just for show: the global
+	# dice, so the bot's own decisions aren't changed).
+	if e.get("type", "") == "down" and e.get("by", 0) == id and pid != id and randf() < 0.5:
+		game.taunt(id)
 	match e.get("type", ""):
 		"search":
 			if pid != id:

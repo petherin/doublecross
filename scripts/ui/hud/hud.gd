@@ -7,6 +7,7 @@ signal search_pressed
 signal rematch_requested
 signal briefing_done
 signal crawl_pressed
+signal taunt_pressed
 signal trap_chosen(kind: String)
 signal attack_pressed
 signal fire_pressed
@@ -33,6 +34,7 @@ var search_button: ActionButton
 var trap_button: ActionButton
 var attack_button: ActionButton
 var crawl_button: ActionButton
+var taunt_button: ActionButton
 var fire_button: ActionButton
 var throw_button: ActionButton
 ## False while the exit's hidden (a host's rule) and you've not found it yet.
@@ -118,6 +120,13 @@ func setup(p_world: World, who: String, accent: Color) -> void:
 	fire_button.pressed.connect(func(): fire_pressed.emit())
 	add_child(fire_button)
 
+	taunt_button = ActionButton.new()
+	taunt_button.label = "TAUNT"
+	taunt_button.icon = "TAUNT"
+	taunt_button.accent = Color("c79bff")
+	taunt_button.radius = 34.0
+	taunt_button.pressed.connect(func(): taunt_pressed.emit())
+	add_child(taunt_button)
 	throw_button = ActionButton.new()
 	throw_button.label = "THROW"
 	throw_button.icon = "BOMB"
@@ -366,6 +375,7 @@ func _layout() -> void:
 	_place(trap_button, Vector2(L.x - 250, L.y - 78))
 	_place(crawl_button, Vector2(L.x - 238, L.y - 352))
 	_place(throw_button, Vector2(L.x - 92, L.y - 400))
+	_place(taunt_button, Vector2(L.x - 214, L.y - 470))
 	# Trap options fan out to the left of the TRAP button.
 	var spots := [
 		Vector2(L.x - 380, L.y - 72), Vector2(L.x - 392, L.y - 178), Vector2(L.x - 345, L.y - 280),
@@ -450,7 +460,7 @@ func set_facing(angle: float) -> void:
 ## Once you're out: hides your controls and says whose mission you're
 ## watching; the view button moves you on to the next agent.
 func set_watching(agent_name: String, col: Color) -> void:
-	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, joystick]:
+	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button, joystick]:
 		b.visible = false
 	_close_trap_menu()
 	_view_button.text = "NEXT AGENT"
@@ -553,7 +563,7 @@ func _process(delta: float) -> void:
 ## The case-file debrief at the end of the match.
 func show_end(winner: int, my_id: int, winner_name: String, reason: String, can_rematch: bool,
 		timeline: Array = []) -> void:
-	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, joystick]:
+	for b in [search_button, trap_button, attack_button, fire_button, throw_button, crawl_button, taunt_button, joystick]:
 		b.visible = false
 	_watching.visible = false
 	_close_trap_menu()

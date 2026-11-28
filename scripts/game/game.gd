@@ -70,6 +70,14 @@ const CRAWL_TIME := 2.4         # seconds spent crawling through an air duct
 ## light mode (on older phones).
 const SLOW_FPS := 35.0
 const SLOW_TIME := 3.0
+## Seconds between taunts.
+const TAUNT_COOLDOWN := 3.0
+## What agents shout when they gloat.
+const TAUNTS := [
+	"Ha! Too slow!", "Catch me if you can!", "Is that all you've got?", "Nice try, amateur!",
+	"Better luck next time!", "You'll never take me alive!", "Mine now!", "Ha ha ha!",
+	"Bye-bye!", "Was that a trap? Cute.",
+]
 
 const STYLES := [
 	{"name": "AGENT CRIMSON", "accent": Color("ff5a5f"), "sheet": "crimson", "mark": "circle", "voice": 1.0},
@@ -147,6 +155,7 @@ var _start_room := {}
 var _melee_cd := 0.0
 var _dart_cd := 0.0
 var _throw_cd := 0.0
+var _taunt_cd := 0.0
 var _step_t := {}
 var _was_searching := {}
 var _last_tick := -1
@@ -258,6 +267,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	hud.crawl_pressed.connect(_try_vent)
 	hud.fire_pressed.connect(_try_fire)
 	hud.throw_pressed.connect(_try_throw)
+	hud.taunt_pressed.connect(_try_taunt)
 	hud.view_pressed.connect(toggle_view)
 	hud.pause_pressed.connect(_set_paused.bind(true))
 	hud.resumed.connect(_set_paused.bind(false))
@@ -374,6 +384,7 @@ func _process(delta: float) -> void:
 	_melee_cd -= delta
 	_dart_cd -= delta
 	_throw_cd -= delta
+	_taunt_cd -= delta
 	for b in flying:
 		b["t"] += delta
 	flying.assign(flying.filter(func(b): return b["t"] < THROW_TIME + 0.5))
@@ -420,6 +431,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_try_fire()
 	elif event.is_action_pressed("throw"):
 		_try_throw()
+	elif event.is_action_pressed("taunt"):
+		_try_taunt()
 	elif event.is_action_pressed("toggle_view"):
 		toggle_view()
 	elif event.is_action_pressed("pause"):
@@ -816,6 +829,32 @@ func _try_fire() -> void:
 		return
 	_dart_cd = DART_COOLDOWN
 	do_fire(my_id, 0.0)
+
+
+func _try_taunt() -> void:
+	if over or spectating or local_agent.out or local_agent.ko_time > 0.0 or _taunt_cd > 0.0:
+		return
+	_taunt_cd = TAUNT_COOLDOWN
+	taunt(my_id)
+
+
+## Agent `id` gloats (a random line), on every device.
+func taunt(id: int) -> void:
+	_taunt.rpc(id, randi() % TAUNTS.size())
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _taunt(id: int, line: int) -> void:
+	# Players only taunt for themselves; the host for its bots too.
+	var from := multiplayer.get_remote_sender_id()
+	if from != 0 and from != 1 and _sender() != id:
+		return
+	var a := agent_of(id)
+	if a == null or a.out:
+		return
+	a.taunt(TAUNTS[posmod(line, TAUNTS.size())])
+	if a.room == watched.room:
+		Sound.play("haha", -3.0, false, 0.05, a.voice)
 
 
 func _try_throw() -> void:
