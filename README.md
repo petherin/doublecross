@@ -56,8 +56,8 @@ are hidden in the furniture, one of each. Collect all four and walk out of the
 leaving yours behind for someone else to find. There's one briefcase fewer than
 there are agents, so somebody always goes without.
 
-**Traps** (up to three each, and only you can see your own, though they still
-work on you):
+**Traps** (up to three each unless the host says otherwise, and only you can
+see your own, though they still work on you):
 
 | Trap | Where | Beaten by |
 |---|---|---|
@@ -65,18 +65,34 @@ work on you):
 | **Spring trap** | in furniture | Toolkit |
 | **Shock trap** (fries you, skeleton and all) | in furniture | Rubber gloves |
 | **Tripwire** | across a doorway | Wire cutters |
+| **Glue trap** (just slows you down) | in furniture | Nothing: you wade through it |
 
 Getting caught knocks you out for a few seconds, costs **20 seconds** and sends
-any intel you're carrying flying into the furniture around the room. A gadget
-is used up when it saves you, then turns up somewhere else in the base.
+any intel you're carrying flying into the furniture around the room. A glue
+trap is kinder: you lose nothing, but for six seconds you can barely move. A
+gadget is used up when it saves you, then turns up somewhere else in the base.
+
+**Gadgets you use when you choose.** Each base also hides one of each of these.
+While you're carrying one, its button appears (or press <kbd>R</kbd>):
+
+- **Smoke bomb:** a cloud of smoke, and for eight seconds nobody can see you.
+  Rivals' screens don't show you, and bots and auto-aim can't pick you out.
+- **Bug:** plant it in the room you're in. From then on that room is ringed in
+  green on your map, with a dot for each agent in it, and you're told when a
+  rival walks in.
+
+**Decoy intel.** One "piece of intel" in every base is a fake. Whoever finds it
+sees one of the pieces they're missing, and it looks just like the real thing
+in their hands. They only find out when they reach the exit and it won't open:
+the decoy is exposed, and it's gone.
 
 **Fighting.** Swing your cosh up close or fire a dart (three per life,
 auto-aimed at a rival roughly in front of you). Three hits take an agent out:
 they drop their intel, lose **30 seconds** and wake up back in their starting
 room.
 
-**Clocks.** Every agent has their own clock: 4, 6, 8 or 10 minutes for a two-agent
-game (set by the host), scaled up for the bigger bases. Under 30 seconds the
+**Clocks.** Every agent has their own clock: 3, 4, 6, 8 or 10 minutes for a
+two-agent game (set by the host), scaled up for the bigger bases. Under 30 seconds the
 room's alarm light starts beating. If your clock runs out you're out of the
 mission and your intel scatters; the last agent still in wins. Once you're
 out, the camera follows the agents still playing, room by room, until the
@@ -122,6 +138,24 @@ stay smeared in it, with flies buzzing round them, for a good while after.
 Medium and hard bots walk round turds; easy bots blunder straight into them.
 
 <p align="center"><img src="docs/nacho.png" alt="Nacho, a scruffy ginger dog with long ears and a red collar, standing, trotting, sitting, sniffing, barking, growling and biting" width="80%"></p>
+
+**Mission rules.** Whoever hosts (or plays the bots) sets the rules under
+**SETTINGS → MISSION RULES**: the clock, how many **traps each** agent may have
+set at once (1, 3 or 5), **briefcases** (the usual one fewer than agents, or
+just one for everybody to fight over), and whether the **exit** is on the map
+from the start or **hidden** until someone walks into its room.
+
+**Taunts.** Press **TAUNT** (<kbd>T</kbd>) to gloat. Your agent does a little
+jig, a speech bubble pops up ("Ha! Too slow!", "Catch me if you can!"…) and
+there's a laugh, on every screen. Bots like to gloat after taking someone out.
+
+**Your case record.** Every mission you play is added to your record on the
+device: wins, escapes and your fastest, takedowns, rivals caught in your traps,
+traps defused, intel found, ducts crawled, slips in Nacho's mess and more.
+There are 14 **commendations** to earn, from IN FROM THE COLD (win a mission)
+and HOIST BY YOUR OWN PETARD (walk into your own trap) to MASTER OF DISGUISE
+(win as every character). New ones are typed onto the debrief, and **CASE
+RECORD** on the title screen shows the lot.
 
 **The base** is generated from a random number shared by every device, so
 everyone sees the same map, and it's different every match. It grows with the
@@ -314,11 +348,13 @@ PCs, Macs, phones and tablets can all play together on the same network.
 |---|---|---|---|
 | Move | Drag on the left half of the screen | WASD / arrow keys | Left stick / D-pad |
 | Search furniture (it glows) | **SEARCH** | <kbd>E</kbd> or <kbd>Space</kbd> | A |
-| Set a trap | **TRAP**, then pick one | <kbd>1</kbd> bomb · <kbd>2</kbd> spring · <kbd>3</kbd> tripwire · <kbd>4</kbd> shock | LB bomb · RB spring · Back tripwire · right-stick click shock |
+| Set a trap | **TRAP**, then pick one | <kbd>1</kbd> bomb · <kbd>2</kbd> spring · <kbd>3</kbd> tripwire · <kbd>4</kbd> shock · <kbd>5</kbd> glue | LB bomb · RB spring · Back tripwire · right-stick click shock |
 | Cosh | **ATTACK** | <kbd>F</kbd> | X |
 | Fire a dart | **FIRE** | <kbd>G</kbd> | Y |
 | Throw a bomb | **THROW** | <kbd>B</kbd> | Right trigger |
 | Crawl through a vent | **CRAWL** (appears at a vent) | <kbd>V</kbd> | B |
+| Use a smoke bomb / plant a bug | **SMOKE** / **PLANT BUG** (appears while you've one) | <kbd>R</kbd> | |
+| Taunt | **TAUNT** | <kbd>T</kbd> | |
 | Switch overhead / first person | **1ST PERSON** / **OVERHEAD** (top bar) | <kbd>Tab</kbd> | Start |
 | First person: turn / sidestep | Stick left/right, or swipe the right half | <kbd>←</kbd>/<kbd>→</kbd> turn · <kbd>A</kbd>/<kbd>D</kbd> sidestep | Right stick turns · left stick sidesteps |
 | First person: look up / down | Swipe up or down on the right half | <kbd>Q</kbd>/<kbd>Z</kbd> or <kbd>Page Up</kbd>/<kbd>Page Down</kbd> | Right stick up/down |
@@ -331,8 +367,10 @@ they're easy to change.
 
 **SETTINGS** on the title screen has music and effects volume, vibration,
 first-person detail, **reduced motion** (no screen shake, slow motion, film
-grain, flicker or iris wipes, and softer flashes), the clock length, and a
-button to see the new-player tips again. **HOW TO PLAY** is the field manual.
+grain, flicker or iris wipes, and softer flashes), the **mission rules** (clock
+length, traps each, briefcases, a hidden exit), and a button to see the
+new-player tips again. **HOW TO PLAY** is the field manual, and **CASE RECORD**
+your record and commendations.
 
 ## Ideas for what's next
 
@@ -343,13 +381,12 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 1. **Survive the host dropping out.** A joiner whose Wi-Fi drops can get back
    in, but if the host's device leaves or sleeps for long, the match ends for
    everyone. Hand refereeing to another device instead.
-2. **Match options for the host:** how many traps each, fewer briefcases,
-   hidden exit, faster clocks.
-3. **Locked rooms:** some doors need the KEYCARD, making it worth grabbing early.
-4. **More gadgets and traps:** a smoke bomb that hides you from everyone in the
-   room, a glue trap that slows you down, a bug you plant to see into another
-   room, and decoy intel that looks real until you reach the exit.
-5. **Team mode:** two against two, sharing a briefcase and escaping together.
+2. **Locked rooms:** some doors need the KEYCARD, making it worth grabbing early.
+3. **Team mode:** two against two, sharing a briefcase and escaping together.
+4. **Play over the internet**, not just the same Wi-Fi, through a small relay
+   server or a join code.
+5. **Even more gadgets:** a grappling hook over a trapped doorway, a fake
+   moustache that makes bots mistake you for one of their own.
 
 ### Gameplay
 
@@ -362,15 +399,11 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
   swing open when searched (a second Blender render of each piece).
 - **More disguises:** a gorilla in a tuxedo, a ghost in a sheet, a cardboard
   box with legs.
-- **Taunts:** a button to make your agent gloat, wave or shake a fist.
-- **Stats and achievements** kept on the device: wins, fastest escape, traps
-  sprung, rivals taken out.
+- **More taunts:** a wave, a shrug or a shaken fist, picked from a wheel.
 - **A guided first mission** with the bot, instead of tips alone.
 
 ### Reaching more players
 
-- **Play over the internet**, not just the same Wi-Fi, through a small relay
-  server or a join code.
 - **Store releases:** Google Play (needs a release signing key and a developer
   account), and a signed, notarised Mac app so macOS stops warning about it
   (needs an Apple developer account).
@@ -450,6 +483,10 @@ tests/
                         rejoin as the same agent, with its clock held, and nobody
                         may jump about)
   udp_proxy.py          a bad network to put between a joiner and the host
+  rules.gd              the host's rules: traps each, one briefcase, hidden exit
+  gadgets.gd            glue slows you, smoke hides you, a bug watches a room,
+                        decoy intel is exposed at the exit
+  record.gd             taunts; your record and commendations, filed at the end
   skins.gd              every disguise has its art; players appear as what they
                         chose, in their colour; unknown choices fall back to the spy
   rejoin.gd             smooth movement despite lost and late updates; a dropped

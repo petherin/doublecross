@@ -23,10 +23,13 @@ const HELP := [
 		+ "carry only one item, so you'll swap and leave the other behind."],
 	["TRAPS", "Press [b]TRAP[/b] to hide a [b]BOMB[/b], [b]SPRING[/b] or [b]SHOCK TRAP[/b] in furniture, or string a "
 		+ "[b]TRIPWIRE[/b] across a doorway. Getting caught knocks you out, scatters your intel and costs "
-		+ "20 seconds. Only you can see your own traps, but they still work on you."],
+		+ "20 seconds. A [b]GLUE TRAP[/b] is gentler: you just can barely move for a few seconds. Only you "
+		+ "can see your own traps, but they still work on you."],
 	["GADGETS", "The [b]EXTINGUISHER[/b] beats bombs, the [b]TOOLKIT[/b] beats springs, the "
 		+ "[b]WIRE CUTTERS[/b] beat tripwires and [b]RUBBER GLOVES[/b] beat shock traps. Each is used up "
-		+ "when it saves you."],
+		+ "when it saves you. A [b]SMOKE BOMB[/b] hides you from everyone for eight seconds, and a [b]BUG[/b] "
+		+ "planted in a room shows you who comes and goes there. Beware [b]decoy intel[/b]: it looks real "
+		+ "until you try to leave with it."],
 	["AIR VENTS", "Some walls hide a vent. Stand by it and press [b]CRAWL[/b] to shuffle through the ducts "
 		+ "to a room further away. The same vents link up every time, so remember the shortcuts."],
 	["FIGHTING", "[b]ATTACK[/b] swings your cosh, [b]FIRE[/b] shoots a dart. Three hits take an agent out: "
@@ -37,9 +40,11 @@ const HELP := [
 		+ "you everywhere, [b]growls[/b] at traps and [b]barks[/b] at hidden things, and bites anyone who attacks "
 		+ "you or him until they stop. Three hits, or you being taken out, send him home to be found again. "
 		+ "Watch where you tread: if he stops for a poo, stepping in it takes you out, and you drop everything."],
+	["GLOATING", "Press [b]TAUNT[/b] to let your rivals know exactly what you think of them."],
 	["TIPS", "New agents get a few tips on the ticker tape during their first missions. "
 		+ "Clear them under SETTINGS to see them again."],
-	["KEYBOARD", "WASD/arrows move · E search · 1/2/3/4 traps · F cosh · G dart · B throw a bomb · V crawl. "
+	["KEYBOARD", "WASD/arrows move · E search · 1-5 traps · F cosh · G dart · B throw a bomb · V crawl · "
+		+ "R smoke bomb or bug · T taunt. "
 		+ "Gamepads work too."],
 ]
 const TAGLINE := "Two agents. One way out."

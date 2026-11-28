@@ -70,6 +70,15 @@ jobs:
       - name: Disguises (art for each, chosen per player, tinted per seat)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/skins.gd
 
+      - name: Match rules (traps each, briefcases, hidden exit)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/rules.gd
+
+      - name: Gadgets and traps (glue, smoke bomb, bug, decoy intel)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/gadgets.gd
+
+      - name: Taunts and the case record (stats, commendations)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/record.gd
+
       - name: Network match (host and joiner, bots in the empty seats)
         run: |
           ~/godot/godot --headless -s res://tests/net_match.gd -- --role=host > host.log 2>&1 &
