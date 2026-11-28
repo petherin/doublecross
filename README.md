@@ -350,6 +350,10 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 - **Doors and drawers that open:** animated doorways, and furniture doors that
   swing open when searched (a second Blender render of each piece).
+- **Extra skins:** play as something other than a spy in a trench coat: an
+  alien, a monster, a robot or a gorilla in a tuxedo. Each is a new Blender
+  model rendered through the same pipeline, with its own voice, picked
+  alongside your codename.
 - **Taunts:** a button to make your agent gloat, wave or shake a fist.
 - **Stats and achievements** kept on the device: wins, fastest escape, traps
   sprung, rivals taken out.
