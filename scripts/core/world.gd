@@ -66,14 +66,27 @@ const BRIEFCASE := "BRIEFCASE"
 ## Gadgets go on your tool belt (they don't count towards the carry limit).
 const GADGETS := ["WIRE CUTTERS", "EXTINGUISHER", "TOOLKIT", "RUBBER GLOVES"]
 ## Trap -> the gadget that defuses it.
-const TRAPS := {"BOMB": "EXTINGUISHER", "SPRING": "TOOLKIT", "WIRE": "WIRE CUTTERS", "SHOCK": "RUBBER GLOVES"}
-const TRAP_NAMES := {"BOMB": "BOMB", "SPRING": "SPRING TRAP", "WIRE": "TRIPWIRE", "SHOCK": "SHOCK TRAP"}
+## Trap -> the gadget that defuses it (glue has none: it only slows you down).
+const TRAPS := {"BOMB": "EXTINGUISHER", "SPRING": "TOOLKIT", "WIRE": "WIRE CUTTERS", "SHOCK": "RUBBER GLOVES",
+		"GLUE": ""}
+const TRAP_NAMES := {"BOMB": "BOMB", "SPRING": "SPRING TRAP", "WIRE": "TRIPWIRE", "SHOCK": "SHOCK TRAP",
+		"GLUE": "GLUE TRAP"}
+## Gadgets you use when you choose: a smoke bomb hides you, a bug lets you
+## watch a room from anywhere. One of each per base.
+const SMOKE := "SMOKE BOMB"
+const BUG := "BUG"
+const ACTIVE_GADGETS := [SMOKE, BUG]
+## A fake piece of intel. Whoever finds it thinks it's one they're missing,
+## until they try to leave with it. In someone's hands it's "DECOY:<intel>".
+const DECOY := "DECOY"
 ## Traps that hide in furniture (the tripwire goes across a doorway instead).
-const FURNITURE_TRAPS := ["BOMB", "SPRING", "SHOCK"]
+const FURNITURE_TRAPS := ["BOMB", "SPRING", "SHOCK", "GLUE"]
 
 const VENT_HALF := 34.0
 var seed_value := 0
 var players := 2
+## How many briefcases are hidden (usually one fewer than there are agents).
+var briefcases := 1
 var cols := 3
 var rows := 3
 ## The one room with a way out, and which (outer, back) wall it's on.
@@ -90,9 +103,11 @@ var vents: Array = []
 var rooms := {}
 
 
-func _init(seed_in: int, player_count := 2) -> void:
+## `cases`: how many briefcases to hide (-1: one fewer than the agents).
+func _init(seed_in: int, player_count := 2, cases := -1) -> void:
 	seed_value = seed_in
 	players = clampi(player_count, 2, MAX_PLAYERS)
+	briefcases = players - 1 if cases < 0 else clampi(cases, 1, players - 1)
 	cols = SIZES[players].x
 	rows = SIZES[players].y
 	var rng := RandomNumberGenerator.new()
@@ -303,6 +318,11 @@ func vent_near(room: Vector2i, p: Vector2, reach := 70.0) -> int:
 	return -1
 
 
+## How an item shows in its holder's hands: a decoy passes for real intel.
+static func shown_item(item: String) -> String:
+	return item.get_slice(":", 1) if item.begins_with(DECOY + ":") else item
+
+
 func _hide_items(rng: RandomNumberGenerator) -> void:
 	var spots := []
 	for r in rooms:
@@ -315,19 +335,30 @@ func _hide_items(rng: RandomNumberGenerator) -> void:
 	# fighting is for. Always one briefcase fewer than there are agents, so
 	# somebody goes without. Bigger games get a second set of gadgets.
 	var items: Array = INTEL.duplicate()
-	for b in players - 1:
+	for b in briefcases:
 		items.append(BRIEFCASE)
 	items += GADGETS
 	if players > 2:
 		items += GADGETS
+	# Then the extras: in a room of their own if there's one left, otherwise
+	# anywhere (so the items above are where they always were for a seed).
+	items += [SMOKE, BUG, DECOY]
 	for item in items:
+		var placed := false
 		for spot in spots:
 			var key := furniture_key(spot[0], spot[1])
 			if hidden.has(key) or used_rooms.has(spot[0]):
 				continue
 			hidden[key] = item
 			used_rooms[spot[0]] = true
+			placed = true
 			break
+		if not placed and item in [SMOKE, BUG, DECOY]:
+			for spot in spots:
+				var key := furniture_key(spot[0], spot[1])
+				if not hidden.has(key):
+					hidden[key] = item
+					break
 
 
 ## Puts Nacho's kennel against the back wall of one room (never a starting

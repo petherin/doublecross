@@ -23,13 +23,15 @@ var _t := 0.0
 var _landed := false
 var _timeline: Array = []
 var _sheet: Control
+var _medals: Array = []
 
 
 ## `winner` is a peer id, or 0 if nobody won; `reason` is "escape" or "time".
 func _init(area: Vector2, won: bool, winner: int, winner_name: String, reason: String, can_rematch: bool,
-		timeline: Array = []) -> void:
+		timeline: Array = [], commendations: Array = []) -> void:
 	size = area
 	_timeline = timeline
+	_medals = commendations
 	_describe(won, winner, winner_name, reason)
 	_dim = ColorRect.new()
 	_dim.color = Color(0, 0, 0, 0.0)
@@ -120,7 +122,14 @@ func _draw_card() -> void:
 	c.draw_line(Vector2(40, 120), Vector2(720, 120), Style.INK, 2.0)
 	c.draw_string(Style.mono_bold(), Vector2(44, 168), "OUTCOME:", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Style.INK)
 	c.draw_string(Style.typewriter(), Vector2(44, 204), _sub_text, HORIZONTAL_ALIGNMENT_LEFT, 680, 23, Style.INK)
-	Style.draw_redacted(c, Vector2(44, 248), "REMARKS:", [160, 90, 130])
+	if _medals.is_empty():
+		Style.draw_redacted(c, Vector2(44, 248), "REMARKS:", [160, 90, 130])
+	else:
+		# Commendations earned for the first time, typed in green.
+		c.draw_string(Style.mono_bold(), Vector2(44, 248), "COMMENDED:", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Style.INK)
+		var line := ", ".join(PackedStringArray(_medals))
+		c.draw_multiline_string(Style.typewriter(), Vector2(44, 282), line, HORIZONTAL_ALIGNMENT_LEFT, 680, 21, 3,
+				Style.GREEN_INK)
 	Style.draw_paperclip(c, Vector2(700, 6), 1.6, 70.0)
 
 

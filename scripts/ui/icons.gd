@@ -115,6 +115,39 @@ static func draw(ci: CanvasItem, item: String, c: Vector2, s: float, lit := true
 				var y := -0.18 + i * 0.12
 				ci.draw_line(c + Vector2(-0.34, y) * s, c + Vector2(0.34, y + 0.04) * s, k.call(Color("6b7280")), 0.05 * s)
 			_tri(ci, c, s, [Vector2(0.1, -0.5), Vector2(0.3, -0.62), Vector2(0.3, -0.38)], k.call(Color("ffd23f")))
+		"TAUNT":
+			# A speech bubble saying "HA!".
+			ci.draw_circle(c + Vector2(0, -0.06) * s, 0.4 * s, k.call(Color("f5f2ea")))
+			_tri(ci, c, s, [Vector2(-0.22, 0.22), Vector2(-0.36, 0.5), Vector2(0.0, 0.3)], k.call(Color("f5f2ea")))
+			var f := ThemeDB.fallback_font
+			var t := "HA!"
+			var fs := int(0.36 * s)
+			var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			ci.draw_string(f, c + Vector2(-w / 2.0, 0.07 * s), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, k.call(Color("b3141f")))
+		"SMOKE BOMB":
+			# A grey smoke grenade with a puff coming off it.
+			ci.draw_circle(c + Vector2(-0.12, 0.14) * s, 0.24 * s, k.call(Color("6b7280")))
+			ci.draw_rect(Rect2(c + Vector2(-0.2, -0.16) * s, Vector2(0.16, 0.1) * s), k.call(Color("3a3f48")))
+			for p in [Vector2(0.14, -0.28), Vector2(0.3, -0.12), Vector2(0.26, -0.42)]:
+				ci.draw_circle(c + p * s, 0.14 * s, k.call(Color("d8dde6", 0.9)))
+		"GLUE":
+			# A yellow glue pot with a drip.
+			ci.draw_rect(Rect2(c + Vector2(-0.3, -0.12) * s, Vector2(0.6, 0.46) * s), k.call(Color("e8c25a")))
+			ci.draw_rect(Rect2(c + Vector2(-0.34, -0.22) * s, Vector2(0.68, 0.12) * s), k.call(Color("9a7a2a")))
+			ci.draw_circle(c + Vector2(0.18, 0.4) * s, 0.08 * s, k.call(Color("fff2a8")))
+			ci.draw_line(c + Vector2(0.18, 0.2) * s, c + Vector2(0.18, 0.38) * s, k.call(Color("fff2a8")), 0.08 * s)
+			ci.draw_string(ThemeDB.fallback_font, c + Vector2(-0.24, 0.2) * s, "GLUE", HORIZONTAL_ALIGNMENT_LEFT, -1,
+					int(0.2 * s), k.call(Color("3b2a1c")))
+		"BUG":
+			# A listening bug: a black button with a little antenna and legs.
+			for side in [-1, 1]:
+				for y in [-0.12, 0.06, 0.24]:
+					ci.draw_line(c + Vector2(0.18 * side, y) * s, c + Vector2(0.4 * side, y + 0.08) * s,
+							k.call(Color("2a2d33")), 0.05 * s)
+			ci.draw_circle(c + Vector2(0, 0.06) * s, 0.26 * s, k.call(Color("2a2d33")))
+			ci.draw_circle(c + Vector2(0, 0.06) * s, 0.12 * s, k.call(Color("5dff8a")))
+			ci.draw_line(c + Vector2(0, -0.2) * s, c + Vector2(0.12, -0.46) * s, k.call(Color("9aa3b0")), 0.04 * s)
+			ci.draw_circle(c + Vector2(0.12, -0.46) * s, 0.05 * s, k.call(Color("ff5a5f")))
 
 
 ## An agent's identifying shape, with a dark outline so it reads on any

@@ -38,6 +38,7 @@ static func life(kind: String) -> float:
 		"PUFF": return 0.7
 		"PAPER": return 0.9
 		"FOUND": return 1.6
+		"SMOKE": return 8.0
 		_: return 1.6
 
 
@@ -53,6 +54,9 @@ func draw(ci: CanvasItem, e: Dictionary) -> void:
 			return
 		"FOUND":
 			_draw_found(ci, e)
+			return
+		"SMOKE":
+			_draw_smoke(ci, e)
 			return
 		"PUFF":
 			# Dust kicked out of a vent.
@@ -109,6 +113,23 @@ func draw(ci: CanvasItem, e: Dictionary) -> void:
 
 
 ## A sheet of paper flung out of furniture being searched, tumbling down.
+## A smoke bomb: grey clouds billow out, hang about, then thin away.
+func _draw_smoke(ci: CanvasItem, e: Dictionary) -> void:
+	var t: float = e["t"]
+	var grow := minf(1.0, t / 0.8)
+	var fade := clampf((8.0 - t) / 1.5, 0.0, 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = e["id"]
+	for i in 22:
+		var a := rng.randf() * TAU
+		var d := rng.randf_range(0.2, 1.0) * 230.0 * grow
+		var drift := Vector2(sin(t * 0.6 + i), cos(t * 0.5 + i * 1.3)) * 14.0
+		var p := World.iso((e["pos"] as Vector2) + Vector2.from_angle(a) * d + drift, rng.randf_range(20.0, 90.0))
+		var r := rng.randf_range(46.0, 80.0) * (0.4 + 0.6 * grow)
+		var g := rng.randf_range(0.62, 0.8)
+		ci.draw_circle(p, r, Color(g, g, g + 0.03, 0.42 * fade))
+
+
 func _draw_paper(ci: CanvasItem, e: Dictionary) -> void:
 	var t: float = e["t"]
 	var sd: int = e.get("seed", 0)

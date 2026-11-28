@@ -123,6 +123,10 @@ func _think_pause() -> void:
 ## Called by the game for everything that happens in the match.
 func on_event(e: Dictionary) -> void:
 	var pid: int = e.get("pid", 0)
+	# Gloat now and then after taking someone out (just for show: the global
+	# dice, so the bot's own decisions aren't changed).
+	if e.get("type", "") == "down" and e.get("by", 0) == id and pid != id and randf() < 0.5:
+		game.taunt(id)
 	match e.get("type", ""):
 		"search":
 			if pid != id:
@@ -160,7 +164,7 @@ func on_event(e: Dictionary) -> void:
 
 ## Maybe hide a trap: in the furniture at `key`, or across another doorway.
 func _maybe_trap(key: String, chance: float) -> void:
-	if _rng.randf() >= chance or game.traps_owned_by(id) >= game.MAX_TRAPS:
+	if _rng.randf() >= chance or game.traps_owned_by(id) >= game.max_traps:
 		return
 	var info := {}
 	var door: int = game.near_door(agent)

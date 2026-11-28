@@ -26,7 +26,8 @@ func _process(_delta: float) -> bool:
 		_check_worlds()
 		for action in ["move_left", "move_right", "move_up", "move_down", "search", "crawl",
 				"attack", "fire", "trap_bomb", "trap_spring", "trap_wire", "trap_shock", "toggle_view", "turn_left", "turn_right",
-				"strafe_left", "strafe_right", "look_up", "look_down", "pause", "throw"]:
+				"strafe_left", "strafe_right", "look_up", "look_down", "pause", "throw", "taunt", "trap_glue",
+				"use_gadget"]:
 			_check(InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(),
 					"input action " + action)
 		_menu = load("res://scripts/ui/menu.gd").new()
@@ -79,7 +80,7 @@ func _check_worlds() -> void:
 		for item in World.INTEL + [World.BRIEFCASE] + World.GADGETS:
 			_check(item in items, item + " hidden" + tag)
 		_check(items.count(World.BRIEFCASE) == players - 1, "one briefcase fewer than agents" + tag)
-		for item in World.INTEL:
+		for item in World.INTEL + [World.SMOKE, World.BUG, World.DECOY]:
 			_check(items.count(item) == 1, "exactly one " + item + tag)
 		_check(w.opening(w.exit_room, w.exit_dir) == 2, "exit on an outer wall" + tag)
 		var kennels := 0

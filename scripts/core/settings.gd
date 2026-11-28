@@ -23,6 +23,10 @@ var last_ip := ""
 var tips_seen := {}
 ## Codename shown on your agent (blank = AGENT CRIMSON / COBALT).
 var player_name := ""
+## Match rules, for games this device hosts (see Game.RULES).
+var rule_traps := 3
+var rule_cases := "usual"
+var rule_exit := "shown"
 ## Who you play as: "spy", "alien", "monster" or "robot".
 var skin := "spy"
 
@@ -43,7 +47,15 @@ func _ready() -> void:
 		tips_seen = cfg.get_value("game", "tips_seen", tips_seen)
 		player_name = cfg.get_value("game", "player_name", player_name)
 		skin = cfg.get_value("game", "skin", skin)
+		rule_traps = cfg.get_value("rules", "traps", rule_traps)
+		rule_cases = cfg.get_value("rules", "cases", rule_cases)
+		rule_exit = cfg.get_value("rules", "exit", rule_exit)
 	changed.emit()
+
+
+## The rules this device sets when it hosts (or plays the bots).
+func match_rules() -> Dictionary:
+	return {"traps": rule_traps, "cases": rule_cases, "exit": rule_exit}
 
 
 func save() -> void:
@@ -61,6 +73,9 @@ func save() -> void:
 	cfg.set_value("game", "tips_seen", tips_seen)
 	cfg.set_value("game", "player_name", player_name)
 	cfg.set_value("game", "skin", skin)
+	cfg.set_value("rules", "traps", rule_traps)
+	cfg.set_value("rules", "cases", rule_cases)
+	cfg.set_value("rules", "exit", rule_exit)
 	cfg.save(PATH)
 	changed.emit()
 
