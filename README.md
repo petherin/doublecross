@@ -239,6 +239,15 @@ small screens the controls and text are scaled up.
 > devices seeing each other. If the host doesn't show up, try **TYPE IP**, or
 > a phone hotspot.
 
+If a joining device's Wi-Fi drops out mid-mission, it shows **SIGNAL LOST**
+and keeps trying to get back through to the host. Meanwhile, everyone else
+sees that agent faded, marked **NO SIGNAL**, where they stood. Their clock is
+stopped (they get back the seconds it took to notice they'd gone), and nobody
+can hurt them. They have **45 seconds** to get back in, and then they carry on
+as the same agent, with everything they were carrying. If they don't make it,
+they're out of the mission. Leaving on purpose (**LEAVE**, the back button, or closing
+the app) takes you out of the mission straight away.
+
 ### As a Mac app
 
 1. Download the zip for your Mac from the [Download](#download) table
@@ -321,9 +330,9 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 ### Top five
 
-1. **Survive a host dropping out.** Today the match ends for everyone if the
-   host's device leaves or sleeps. Hand refereeing to another device, or at
-   least let players rejoin a match after a brief disconnect.
+1. **Survive the host dropping out.** A joiner whose Wi-Fi drops can get back
+   in, but if the host's device leaves or sleeps for long, the match ends for
+   everyone. Hand refereeing to another device instead.
 2. **Match options for the host:** how many traps each, fewer briefcases,
    hidden exit, faster clocks.
 3. **Locked rooms:** some doors need the KEYCARD, making it worth grabbing early.
@@ -341,6 +350,10 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 - **Doors and drawers that open:** animated doorways, and furniture doors that
   swing open when searched (a second Blender render of each piece).
+- **Extra skins:** play as something other than a spy in a trench coat: an
+  alien, a monster, a robot or a gorilla in a tuxedo. Each is a new Blender
+  model rendered through the same pipeline, with its own voice, picked
+  alongside your codename.
 - **Taunts:** a button to make your agent gloat, wave or shake a fist.
 - **Stats and achievements** kept on the device: wins, fastest escape, traps
   sprung, rivals taken out.
@@ -373,6 +386,12 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
   referees every search, trap, hit and escape, so all devices agree. Hosts
   announce themselves on UDP port `47811`, and joiners also probe every address
   on their subnet on port `47812` (many Android phones ignore broadcasts).
+  Each device sends its agent's position 20 times a second, stamped with the
+  time it was sent. Other devices draw that agent about a tenth of a second
+  behind (more on a jittery line), gliding between updates, so a lost or late
+  one doesn't show. A dropped connection is noticed within 4–10 seconds. A
+  player is known by the id they started the match with, so a device that
+  rejoins as a new connection gets its own agent back.
 - **Isometric projection:** the game logic happens on a flat floor plan and the
   renderer projects it to isometric. Controls are screen-relative.
 - **Reproducible matches:** the base, the bots' decisions and the referee's dice
@@ -418,6 +437,14 @@ tests/
                         taken out by three hits, goes home and is anyone's to find
   net_match.gd          a real host and joiner (two processes) with bots in the
                         empty seats: the host runs them, the joiner sees them move
+                        (--rough: through udp_proxy.py, which loses 10% of packets,
+                        lags the rest and then cuts out for 14 s: the joiner must
+                        rejoin as the same agent, with its clock held, and nobody
+                        may jump about)
+  udp_proxy.py          a bad network to put between a joiner and the host
+  rejoin.gd             smooth movement despite lost and late updates; a dropped
+                        player held, clock stopped, unhurtable; back as a new
+                        connection; out if not back in time, or if they quit
 tools/
   make_audio.py         synthesises every sound, voice, ambience and music loop
   blender/              models and renders agents, furniture and room surfaces
@@ -428,7 +455,8 @@ tools/
 
 Every push and pull request runs `gdlint` over the scripts, the smoke test, and
 bot matches with two and four agents, and one where you're out and the camera
-must follow the bots, and a network match between two processes (GitHub Actions, `.github/workflows/android.yml`).
+must follow the bots, and network matches between two processes, one over a
+deliberately bad connection that drops out (GitHub Actions, `.github/workflows/android.yml`).
 Only after a change reaches `main` are the APK, both Mac apps and the Windows and Linux builds built and
 published as a release. To run the tests yourself:
 
@@ -437,6 +465,9 @@ godot --headless -s res://tests/smoke.gd
 godot --headless --fixed-fps 60 -s res://tests/bot_match.gd -- --bots=3 --seed=7
 godot --headless -s res://tests/net_match.gd -- --role=host &
 godot --headless -s res://tests/net_match.gd -- --role=join
+python3 tests/udp_proxy.py --blackout 20:14 &
+godot --headless -s res://tests/net_match.gd -- --role=host --rough &
+godot --headless -s res://tests/net_match.gd -- --role=join --rough --port=47820
 ```
 
 ### Re-rendering the art in Blender

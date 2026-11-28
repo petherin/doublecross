@@ -468,6 +468,12 @@ func show_pause(on: bool) -> void:
 	_pause_card.show_card(on, _area())
 
 
+## The "signal lost" card while reconnecting to the host (seconds left to do
+## it in), or hidden (negative).
+func show_signal_lost(seconds: float) -> void:
+	_pause_card.show_lost(seconds, _area())
+
+
 func set_first_person(on: bool) -> void:
 	_view_button.text = "OVERHEAD" if on else "1ST PERSON"
 

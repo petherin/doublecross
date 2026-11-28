@@ -75,6 +75,29 @@ func _record(e: Dictionary) -> void:
 				note(by, "took out " + short_name(who))
 		"out":
 			note(who, "ran out of time" if e["reason"] == "time" else "left the mission")
+		"away":
+			note(who, "lost contact")
+		"back":
+			note(who, "got back in contact")
+
+
+## A device dropping out of the match, and coming back.
+func _contact(e: Dictionary, me: bool, col: Color) -> void:
+	var who: Agent = game.agent_of(e["pid"])
+	match e["type"]:
+		"away":
+			who.away = true
+			who.forget_updates()
+			if not me:
+				game.hud.toast("%s has lost contact. Holding their position for %d seconds."
+						% [who.display_name, int(Net.REJOIN_TIME)], col, 3.0)
+		"back":
+			who.away = false
+			who.set_multiplayer_authority(e["peer"])
+			if not me:
+				game.hud.toast("%s is back in contact." % who.display_name, col, 2.5)
+		"rejoined":
+			game.hud.toast("Back in contact with the host. Carry on, agent.", col, 2.5)
 
 
 ## Nacho's poo: he squats, he's interrupted, or he's done (and there's a turd).
@@ -235,10 +258,13 @@ func present(e: Dictionary) -> void:
 				game.hud.toast("You've been taken out! -%ds.%s" % [int(game.DOWN_PENALTY), dropped], warn, 3.5)
 			elif e["by"] == game.my_id:
 				game.hud.toast("You took out %s! They lose %ds." % [victim.display_name, int(game.DOWN_PENALTY)], col, 3.0)
+		"away", "back", "rejoined":
+			_contact(e, me, col)
 		"out":
 			var who: Agent = game.agent_of(pid)
 			who.frozen = true
 			who.out = true
+			who.away = false
 			if me:
 				game.hud.toast("Your clock ran out. You're out of the mission." if e["reason"] == "time"
 						else "You've left the mission.", warn, 4.0)

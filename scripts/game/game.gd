@@ -128,6 +128,12 @@ var spectating := false
 var solo := false
 ## Seconds of play so far (for the debrief's timeline).
 var elapsed := 0.0
+## Host: players whose device has dropped out -> seconds left to rejoin.
+var away := {}
+## Host: network peer -> player id. A player is known by the peer id they
+## started with; if they drop out and rejoin they come back as a new peer.
+var player_of_peer := {}
+var _lost_contact := false
 var _slow_time := 0.0
 var _agent_by_id := {}
 var _exit_cooldown := 0.0
@@ -199,6 +205,8 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 		a.vent_moved.connect(func(entering): _on_vent_moved(a, entering))
 		if id == my_id:
 			local_agent = a
+		if not is_bot:
+			player_of_peer[id] = id
 	view.agents = agents
 	dog = Dog.new()
 	add_child(dog)
@@ -273,6 +281,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	hud.set_pausable(solo)
 	if not solo:
 		multiplayer.peer_disconnected.connect(_on_peer_left)
+		Net.reconnected.connect(_on_reconnected)
 
 
 ## Which personality bot `bid` plays this match: dealt round from the seed,
@@ -351,6 +360,7 @@ func _process(delta: float) -> void:
 
 	if not over:
 		elapsed += delta
+	_watch_contact()
 	_melee_cd -= delta
 	_dart_cd -= delta
 	_throw_cd -= delta
@@ -614,9 +624,10 @@ func agent_ids() -> Array:
 	return _agent_by_id.keys()
 
 
+## The player behind the request being handled (the host's own, if local).
 func _sender() -> int:
-	var pid := multiplayer.get_remote_sender_id()
-	return pid if pid != 0 else multiplayer.get_unique_id()
+	var peer := multiplayer.get_remote_sender_id()
+	return player_of_peer.get(peer, peer) if peer != 0 else my_id
 
 
 func traps_owned_by(pid: int) -> int:
@@ -752,7 +763,7 @@ func rival_near(a: Agent, reach: float) -> Agent:
 	var best: Agent = null
 	var best_d := reach
 	for o in agents:
-		if o == a or o.out or o.room != a.room or o.ko_time > 0.0 or o.vent >= 0:
+		if o == a or o.out or o.away or o.room != a.room or o.ko_time > 0.0 or o.vent >= 0:
 			continue
 		var d := a.position.distance_to(o.position)
 		if d < best_d:
@@ -979,9 +990,102 @@ func request_escape() -> void:
 # ------------------------------------------------------------------ host: rules
 
 
-func _on_peer_left(id: int) -> void:
-	if multiplayer.is_server() and not over:
-		referee.eliminate(id, "left")
+## Host: a device has gone. Leaving on purpose is leaving the mission;
+## otherwise it's held for them for a while, in case they're back.
+func _on_peer_left(peer: int) -> void:
+	if not multiplayer.is_server() or over or not player_of_peer.has(peer):
+		return
+	var pid: int = player_of_peer[peer]
+	player_of_peer.erase(peer)
+	if Net.left_on_purpose(peer):
+		referee.eliminate(pid, "left")
+	else:
+		referee.set_away(pid)
+
+
+## Joiner: freezes our agent and shows the "signal lost" card while this
+## device is trying to get back through to the host.
+func _watch_contact() -> void:
+	if Net.reconnecting and not _lost_contact:
+		_lost_contact = true
+		local_agent.cancel_busy()
+		local_agent.frozen = true
+	if _lost_contact and Net.reconnecting:
+		hud.show_signal_lost(Net.rejoin_seconds_left())
+
+
+## Joiner: through to the host again: ask for our agent back.
+func _on_reconnected() -> void:
+	_rejoin.rpc_id(1, my_id)
+
+
+## Host: a player's device is back after dropping out (as a new peer).
+@rpc("any_peer", "call_remote", "reliable")
+func _rejoin(pid: int) -> void:
+	if multiplayer.is_server():
+		take_back(pid, multiplayer.get_remote_sender_id())
+
+
+## Host: player `pid` is now peer `peer`: catch their device up on the match
+## and give them their agent back (if they're still in it).
+func take_back(pid: int, peer: int) -> void:
+	var a := agent_of(pid)
+	if a == null or bots.has(pid) or pid == my_id:
+		Net.kick(peer)
+		return
+	# Their old connection may not have timed out here yet.
+	for old in player_of_peer.keys():
+		if player_of_peer[old] == pid:
+			player_of_peer.erase(old)
+			Net.kick(old)
+	player_of_peer[peer] = pid
+	var connected := multiplayer.get_peers().has(peer)
+	if connected:
+		var authority := {}
+		for id in _agent_by_id:
+			authority[id] = _agent_by_id[id].get_multiplayer_authority()
+		authority[pid] = peer
+		_welcome_back.rpc_id(peer, {"contents": contents, "inventories": inventories, "traps": traps,
+				"clocks": clocks, "out": eliminated, "away": away, "authority": authority, "elapsed": elapsed,
+				"turds": turds, "nacho": dog.owner_id})
+	if over:
+		if connected:
+			game_over.rpc_id(peer, result["winner"], result["reason"])
+		return
+	if not away.has(pid):
+		return
+	away.erase(pid)
+	a.set_multiplayer_authority(peer)
+	broadcast({"type": "back", "pid": pid, "peer": peer})
+
+
+## Joiner, back after a drop: the match as it stands now.
+@rpc("authority", "call_remote", "reliable")
+func _welcome_back(m: Dictionary) -> void:
+	_lost_contact = false
+	hud.show_signal_lost(-1.0)
+	clocks = m["clocks"]
+	elapsed = m["elapsed"]
+	for id in m["authority"]:
+		if _agent_by_id.has(id):
+			_agent_by_id[id].set_multiplayer_authority(m["authority"][id])
+	for a in agents:
+		var id := id_of(a)
+		a.away = m["away"].has(id)
+		if m["out"].has(id) and not a.out:
+			eliminated[id] = true
+			a.out = true
+			a.frozen = true
+	turds.assign(m["turds"])
+	if m["nacho"] != dog.owner_id:
+		if m["nacho"] == 0:
+			dog.go_home()
+		else:
+			dog.found_by(m["nacho"])
+	local_agent.frozen = over or local_agent.out
+	sync_state(m["contents"], m["inventories"], m["traps"], {"type": "rejoined", "pid": my_id})
+	if local_agent.out and not spectating:
+		spectate()
 
 
 @rpc("authority", "call_local", "unreliable_ordered")
