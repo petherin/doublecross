@@ -15,7 +15,6 @@ extends SceneTree
 ##   godot --headless -s res://tests/net_match.gd -- --role=host --rough &
 ##   godot --headless -s res://tests/net_match.gd -- --role=join --rough --port=47820
 
-const World = preload("res://scripts/core/world.gd")
 const TIMEOUT := 90.0
 const ROUGH_TIMEOUT := 120.0
 ## A remote agent moving further than this in one frame (without going
@@ -44,13 +43,22 @@ var _verdict_t := 0.0
 # Remote agents: where each was last frame, and the biggest jump seen.
 var _last := {}
 var _worst := 0.0
+var _worst_what := ""
 
 
-var _frame_delta := 0.0
+## Rough, joiner: nobody's at the controls, so push the stick round in a
+## slow circle (just before the agents move, after the game reads the
+## real, idle, stick).
+func _physics_process(delta: float) -> bool:
+	if _rough and _role == "join" and _main and _main._game and _main._game.local_agent:
+		var me: Node = _main._game.local_agent
+		if not me.frozen:
+			_drive_t += delta
+			me.move_input = Vector2.from_angle(_drive_t * 1.2)
+	return false
 
 
 func _process(delta: float) -> bool:
-	_frame_delta = delta
 	if _main == null:
 		for a in OS.get_cmdline_user_args():
 			if a.begins_with("--role="):
@@ -141,7 +149,7 @@ func _judge_host(g: Node) -> String:
 				% _worst
 		_verdict_t = _t
 		if _worst > JUMP:
-			_verdict = "FAIL: a remote agent jumped %.0f units in a frame" % _worst
+			_verdict = "FAIL: a remote agent jumped %.0f units in a frame (%s)" % [_worst, _worst_what]
 	return ""
 
 
@@ -151,11 +159,6 @@ func _judge_join(g: Node) -> String:
 	_watch_jumps(g)
 	var net := root.get_node("Net")
 	var me: Node = g.local_agent
-	if not me.frozen and me.ko_time <= 0.0:
-		# Walk round in a circle (there's nobody at the controls), starting
-		# from the middle.
-		_drive_t += _frame_delta
-		me.position = World.ROOM.get_center() + Vector2.from_angle(_drive_t * 1.5) * minf(150.0, _drive_t * 100.0)
 	if net.reconnecting and _before.is_empty():
 		_before = {"clock": g.clocks[g.my_id], "kit": g.inventories[g.my_id].duplicate(true), "id": g.my_id}
 		print("join: lost contact (%.0fs into the test)" % _t)
@@ -178,7 +181,7 @@ func _judge_join(g: Node) -> String:
 	if _t - _back_t < 4.0:
 		return ""
 	if _worst > JUMP:
-		return "FAIL: a remote agent jumped %.0f units in a frame" % _worst
+		return "FAIL: a remote agent jumped %.0f units in a frame (%s)" % [_worst, _worst_what]
 	return "net_match join: ok (dropped out, got back in as the same agent; worst jump %.0f)" % _worst
 
 
@@ -198,8 +201,10 @@ func _watch_jumps(g: Node) -> void:
 		if not _last.has(a) or _last[a][0] != key:
 			_last[a] = [key, a.position, _t]
 			continue
-		if _t - _last[a][2] > 1.0:
-			_worst = maxf(_worst, a.position.distance_to(_last[a][1]))
+		var jump: float = a.position.distance_to(_last[a][1])
+		if _t - _last[a][2] > 1.0 and jump > _worst:
+			_worst = jump
+			_worst_what = "%s at %.1fs, %s -> %s" % [a.display_name, _t, _last[a][1], a.position]
 		_last[a][1] = a.position
 
 
