@@ -306,10 +306,23 @@ If a joining device's Wi-Fi drops out mid-mission, it shows **SIGNAL LOST**
 and keeps trying to get back through to the host. Meanwhile, everyone else
 sees that agent faded, marked **NO SIGNAL**, where they stood. Their clock is
 stopped (they get back the seconds it took to notice they'd gone), and nobody
-can hurt them. They have **45 seconds** to get back in, and then they carry on
+can hurt them. They have **60 seconds** to get back in, and then they carry on
 as the same agent, with everything they were carrying. If they don't make it,
 they're out of the mission. Leaving on purpose (**LEAVE**, the back button, or closing
 the app) takes you out of the mission straight away.
+
+**If the host's device drops out, or the host leaves, the match carries on.**
+The host keeps every device told who would take over, in seat order, and
+keeps them up to date with the referee's private dice and timers. When the
+host goes, the next device in line becomes the new host after a few seconds:
+it referees, runs the bots, and holds everyone else's agents while their
+devices reconnect to it ("SIGNAL LOST" for a moment, then a note saying whose
+device is running the mission now). The old host's agent is held for it, as
+for any dropped player, unless it left on purpose, in which case it's out. A
+host left with nobody for 20 seconds assumes it's the one that's lost the Wi-Fi
+and goes looking for the others, so if that's what happened it simply rejoins
+as an ordinary player. (A phone that's also the Wi-Fi hotspot takes the whole
+network with it, though, and then nobody can carry on.)
 
 ### As a Mac app
 
@@ -397,14 +410,14 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 ### Top five
 
-1. **Survive the host dropping out.** A joiner whose Wi-Fi drops can get back
-   in, but if the host's device leaves or sleeps for long, the match ends for
-   everyone. Hand refereeing to another device instead.
+1. **Play over the internet** with a join code, through a small relay server
+   (it needs somewhere to run). Handing over to a new host would then work
+   for internet matches too.
 2. **More locks:** a second secure room in the bigger bases, opened by a
    different card.
 3. **Team mode:** two against two, sharing a briefcase and escaping together.
-4. **Play over the internet**, not just the same Wi-Fi, through a small relay
-   server or a join code.
+4. **Power cuts:** now and then the whole base goes dark for twenty seconds;
+   torches only, and traps are harder to spot.
 5. **Even more gadgets:** a grappling hook over a trapped doorway, a fake
    moustache that makes bots mistake you for one of their own.
 
@@ -451,7 +464,10 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
   behind (more on a jittery line), gliding between updates, so a lost or late
   one doesn't show. A dropped connection is noticed within 4–10 seconds. A
   player is known by the id they started the match with, so a device that
-  rejoins as a new connection gets its own agent back.
+  rejoins as a new connection gets its own agent back. If the host goes, the
+  devices work through the same rota (the old host for a few seconds, then the
+  takeover order the host shared); whoever's turn it is opens the game port and
+  becomes the host (`scripts/game/handover.gd`).
 - **Isometric projection:** the game logic happens on a flat floor plan and the
   renderer projects it to isometric. Controls are screen-relative.
 - **Reproducible matches:** the base, the bots' decisions and the referee's dice
@@ -495,6 +511,10 @@ tests/
   nacho.gd              Nacho: found in his kennel, sniffs out an item and a trap,
                         follows to the next room, bites an attacker until they stop,
                         taken out by three hits, goes home and is anyone's to find
+  handover_match.gd     a host and two joiners (three processes); the host is
+                        killed (--mode=crash) or leaves (--mode=leave) mid-match:
+                        one joiner must take over and run the bot, the other
+                        reconnect to it and see the bot moving
   net_match.gd          a real host and joiner (two processes) with bots in the
                         empty seats: the host runs them, the joiner sees them move
                         (--rough: through udp_proxy.py, which loses 10% of packets,

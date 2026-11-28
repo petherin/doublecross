@@ -370,6 +370,10 @@ func present(e: Dictionary) -> void:
 				game.hud.toast("You took out %s! They lose %ds." % [victim.display_name, int(game.DOWN_PENALTY)], col, 3.0)
 		"away", "back", "rejoined":
 			_contact(e, me, col)
+		"handover":
+			if me:
+				game.hud.toast("The host has gone, so your device is running the mission now.\n"
+						+ "The others are reconnecting to you.", col, 4.0)
 		"glued", "smoke", "bug", "decoy":
 			_gadget(e, me, col, warn)
 		"out":
