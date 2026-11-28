@@ -5,9 +5,9 @@ extends SceneTree
 ##   godot --headless --fixed-fps 60 -s res://tests/rules.gd
 
 const World = preload("res://scripts/core/world.gd")
-const Game = preload("res://scripts/game/game.gd")
 
 var g: Node
+var game_script: Script
 var plain: Node
 var _f := 0
 var _failures := 0
@@ -16,7 +16,8 @@ var _failures := 0
 func _process(_d: float) -> bool:
 	_f += 1
 	if _f == 1:
-		g = Game.new()
+		game_script = load("res://scripts/game/game.gd")
+		g = game_script.new()
 		root.add_child(g)
 		g.setup(7, 1, [1, 5, 6, 7], "", 6, {}, 1, {}, {"traps": 1, "cases": "one", "exit": "hidden"})
 		return false
@@ -33,7 +34,7 @@ func _process(_d: float) -> bool:
 		g._on_room_changed(g.world.exit_room, false)
 		_check(g.hud.exit_known, "until you find it")
 		g.queue_free()
-		plain = Game.new()
+		plain = game_script.new()
 		root.add_child(plain)
 		plain.setup(7, 1, [1, 5, 6, 7])
 		return false
