@@ -75,13 +75,18 @@ func _on_host_requested() -> void:
 
 
 func _on_opponent_joined(id: int) -> void:
-	# Wait for the joiner's hello (codename and version) before counting them.
+	# Wait for the joiner's hello (codename and version) before counting them,
+	# or mid-match, for a dropped player asking for their agent back.
 	var waited := 0.0
-	while Net.in_session and not _names.has(id) and waited < 5.0 and multiplayer.get_peers().has(id):
+	while Net.in_session and not _known(id) and waited < 5.0 and multiplayer.get_peers().has(id):
 		await get_tree().create_timer(0.1).timeout
 		waited += 0.1
-	if Net.in_session and not _names.has(id) and multiplayer.get_peers().has(id):
+	if Net.in_session and not _known(id) and multiplayer.get_peers().has(id):
 		Net.kick(id)
+
+
+func _known(id: int) -> bool:
+	return _names.has(id) or (_game != null and _game.player_of_peer.has(id))
 
 
 func _on_opponent_left(id: int) -> void:
@@ -121,6 +126,9 @@ func hello(player_name: String, their_version: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
+	if Net.in_game:
+		Net.kick(id)   # a match is on: no new arrivals
+		return
 	if their_version != Net.version:
 		wrong_version.rpc_id(id, Net.version)
 		if _menu:
@@ -170,10 +178,14 @@ func _rematch() -> void:
 	if _offline_mode != "":
 		_begin(randi(), [multiplayer.get_unique_id()])
 	elif multiplayer.is_server():
-		# Only agents still connected play again.
-		for id in _names.keys():
-			if id != 1 and not multiplayer.get_peers().has(id):
-				_names.erase(id)
+		# Only agents still connected play again (a player who dropped out
+		# and rejoined is a new peer now).
+		var still := {}
+		for peer in _game.player_of_peer:
+			var pid: int = _game.player_of_peer[peer]
+			if _names.has(pid) and (peer == 1 or multiplayer.get_peers().has(peer)):
+				still[peer] = _names[pid]
+		_names = still
 		if _names.size() >= 2:
 			_start_hosted(randi())
 		else:

@@ -1,7 +1,8 @@
 extends Control
 ## One-player games only: the "mission on hold" card shown while the game is
 ## paused. It keeps running while everything else is frozen, so its buttons
-## (and the pause key) still work.
+## (and the pause key) still work. In a networked match the same card says
+## the signal's lost while this device reconnects to the host.
 
 signal resumed
 signal abandoned
@@ -11,6 +12,9 @@ const Style = preload("res://scripts/ui/style.gd")
 var _dim: ColorRect
 var _card: PanelContainer
 var _resume: Button
+var _title: Label
+var _body: Label
+var _lost := false
 
 
 func _init(area: Vector2) -> void:
@@ -36,8 +40,10 @@ func _init(area: Vector2) -> void:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
 	card.add_child(box)
-	box.add_child(_text("MISSION ON HOLD", Style.stencil(), 44, Style.INK))
-	box.add_child(_text("The clocks are stopped. Nobody moves until you do.", Style.typewriter(), 20, Style.INK))
+	_title = _text("MISSION ON HOLD", Style.stencil(), 44, Style.INK)
+	box.add_child(_title)
+	_body = _text("The clocks are stopped. Nobody moves until you do.", Style.typewriter(), 20, Style.INK)
+	box.add_child(_body)
 	_resume = _button("[ RESUME ]")
 	_resume.pressed.connect(func(): resumed.emit())
 	box.add_child(_resume)
@@ -50,6 +56,26 @@ func _init(area: Vector2) -> void:
 
 ## Shows or hides the card, centred in `area` (the HUD's size).
 func show_card(on: bool, area: Vector2) -> void:
+	_lost = false
+	_title.text = "MISSION ON HOLD"
+	_body.text = "The clocks are stopped. Nobody moves until you do."
+	_resume.visible = true
+	_place(on, area)
+	if on:
+		_resume.grab_focus.call_deferred()
+
+
+## The connection to the host dropped: reconnecting, `seconds` left to do it
+## in (negative hides the card).
+func show_lost(seconds: float, area: Vector2) -> void:
+	_lost = seconds >= 0.0
+	_title.text = "SIGNAL LOST"
+	_body.text = "Re-establishing contact with the host…\nYour agent lies low for %d more seconds." % ceili(seconds)
+	_resume.visible = false
+	_place(_lost, area)
+
+
+func _place(on: bool, area: Vector2) -> void:
 	visible = on
 	if not on:
 		return
@@ -57,11 +83,10 @@ func show_card(on: bool, area: Vector2) -> void:
 	_dim.size = area
 	_card.reset_size()
 	_card.position = (area - _card.size) / 2.0
-	_resume.grab_focus.call_deferred()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("pause") and not event.is_echo():
+	if visible and not _lost and event.is_action_pressed("pause") and not event.is_echo():
 		get_viewport().set_input_as_handled()
 		resumed.emit()
 

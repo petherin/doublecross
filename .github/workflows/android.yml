@@ -76,6 +76,19 @@ jobs:
           wait $HOST || { cat host.log; exit 1; }
           grep "net_match host: ok" host.log
 
+      - name: Dropped connections (held, rejoined, smooth despite lost updates)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/rejoin.gd
+
+      - name: Network match over a bad connection (loss, lag, a drop-out and rejoin)
+        run: |
+          python3 tests/udp_proxy.py --blackout 20:14 --for 150 > proxy.log 2>&1 &
+          ~/godot/godot --headless -s res://tests/net_match.gd -- --role=host --rough > host.log 2>&1 &
+          HOST=$!
+          sleep 1
+          timeout 160 ~/godot/godot --headless -s res://tests/net_match.gd -- --role=join --rough --port=47820
+          wait $HOST || { cat host.log; exit 1; }
+          grep "net_match host: ok" host.log
+
   android:
     # Never export or upload downloadable build artifacts for pull requests.
     # This job runs only after code has reached the main branch.

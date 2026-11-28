@@ -154,7 +154,7 @@ func handle_hit(by: int, target: int, kind: String) -> void:
 		return
 	var ta: Agent = game.agent_of(target)
 	var ba: Agent = game.agent_of(by)
-	if ta.ko_time > 0.0 or ta.protect_time > 0.0 or ta.vent >= 0:
+	if ta.ko_time > 0.0 or ta.protect_time > 0.0 or ta.vent >= 0 or ta.away:
 		return
 	if kind == "melee" and (ta.room != ba.room or ta.position.distance_to(ba.position) > game.MELEE_RANGE * 2.0):
 		return
@@ -225,7 +225,7 @@ func _blast(by: int, room: Vector2i, pos: Vector2) -> void:
 	game.broadcast({"type": "blast", "pid": by, "room": room, "pos": pos})
 	for a: Agent in game.agents:
 		var id: int = game.id_of(a)
-		if a.room != room or a.out or a.vent >= 0 or a.ko_time > 0.0 or a.protect_time > 0.0 \
+		if a.room != room or a.out or a.away or a.vent >= 0 or a.ko_time > 0.0 or a.protect_time > 0.0 \
 				or not game.inventories.has(id):
 			continue
 		var amount := blast_damage(a.position.distance_to(pos))
@@ -285,7 +285,7 @@ func tick_nacho(delta: float) -> void:
 	if dog.foe_id == 0:
 		return
 	var foe: Agent = game.agent_of(dog.foe_id)
-	if foe == null or foe.out or foe.room != dog.room or dog.owner_id == 0 or _now > _foe_until:
+	if foe == null or foe.out or foe.away or foe.room != dog.room or dog.owner_id == 0 or _now > _foe_until:
 		game.broadcast({"type": "nacho_foe", "pid": 0, "owner": dog.owner_id})
 		return
 	if dog.position.distance_to(foe.position) < dog.BITE_REACH and _now - _last_bite > dog.BITE_EVERY \
@@ -335,7 +335,7 @@ func _tick_turds() -> void:
 	if game.turds.is_empty():
 		return
 	for a: Agent in game.agents:
-		if a.out or a.vent >= 0 or a.ko_time > 0.0 or a.protect_time > 0.0:
+		if a.out or a.away or a.vent >= 0 or a.ko_time > 0.0 or a.protect_time > 0.0:
 			continue
 		for t in game.turds:
 			if t["room"] == a.room and a.position.distance_to(t["pos"]) < game.dog.TURD_RADIUS:
@@ -376,8 +376,12 @@ func _penalise(pid: int, seconds: float) -> void:
 
 func tick_clocks(delta: float) -> void:
 	for id in game.clocks:
-		if not game.eliminated.has(id):
+		if not game.eliminated.has(id) and not game.away.has(id):
 			game.clocks[id] -= delta
+	for id in game.away.keys():
+		game.away[id] -= delta
+		if game.away[id] <= 0.0:
+			eliminate(id, "left")
 	tick_nacho(delta)
 	_tick_thrown()
 	_clock_sync -= delta
@@ -389,6 +393,23 @@ func tick_clocks(delta: float) -> void:
 			eliminate(id, "time")
 
 
+## Host: `pid`'s device has dropped out. Their agent waits where it is,
+## out of harm's way and with the clock stopped, for Net.REJOIN_TIME
+## seconds; if they're not back by then, they're out.
+func set_away(pid: int) -> void:
+	if game.over or game.eliminated.has(pid) or game.away.has(pid) or game.agent_of(pid) == null:
+		return
+	game.away[pid] = Net.REJOIN_TIME
+	# It takes a few seconds of silence to be sure they've gone: they get
+	# that time back.
+	var a: Agent = game.agent_of(pid)
+	if a.heard_at >= 0.0:
+		var silent := clampf(Agent.net_clock() - a.heard_at, 0.0, Net.PEER_TIMEOUT_MAX / 1000.0 + 2.0)
+		game.clocks[pid] += silent
+		game.sync_clocks.rpc(game.clocks)
+	game.broadcast({"type": "away", "pid": pid})
+
+
 ## Host: takes an agent out of the match (clock ran out, or they left).
 ## Their intel scatters so the others can still finish. When only one agent
 ## is left they win; if nobody is, nobody does.
@@ -396,6 +417,7 @@ func eliminate(pid: int, reason: String) -> void:
 	if game.eliminated.has(pid) or game.agent_of(pid) == null:
 		return
 	game.eliminated[pid] = true
+	game.away.erase(pid)
 	var room: Vector2i = game.agent_of(pid).room
 	var lost: Array = game.inventories[pid]["items"].duplicate()
 	game.inventories[pid]["items"].clear()

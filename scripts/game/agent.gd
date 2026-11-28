@@ -19,6 +19,15 @@ const Icons = preload("res://scripts/ui/icons.gd")
 const SPEED := 340.0
 const RADIUS := 26.0
 const SEND_RATE := 1.0 / 20.0
+## Other devices' agents are drawn this far (seconds) behind the latest news
+## of them, so there's nearly always a pair of updates to glide between,
+## even when one goes missing or arrives late. A jittery connection adds to
+## it (up to MAX_DELAY).
+const INTERP_DELAY := 0.1
+const MAX_DELAY := 0.3
+## If the next update's late, they carry on the way they were going for up
+## to this long (seconds) rather than stopping dead and then jumping.
+const MAX_EXTRAPOLATE := 0.15
 
 ## Agent height on screen, in pixels, at normal size.
 const SPRITE_HEIGHT := 120.0
@@ -57,6 +66,11 @@ var frozen := false
 var face_lock := false
 ## Out of the match (clock ran out or left): no longer drawn or fought.
 var out := false
+## Their device has dropped out (they may be back): drawn faded, can't be
+## hurt, and the clock's stopped.
+var away := false
+## Remote agents: when (net_clock) the last update arrived from their device.
+var heard_at := -1.0
 var has_case := false
 ## True while rummaging through furniture (sent to the other tablet too).
 var searching := false
@@ -92,6 +106,12 @@ var _search_left := 0.0
 var _search_room := Vector2i.ZERO
 var _search_idx := -1
 var _target := Vector2.ZERO
+## Remote agents: recent updates, [sender's time, position], oldest first.
+var _snaps: Array = []
+## Remote agents: this device's clock minus the sender's (the smallest seen).
+var _clock_gap := INF
+## Remote agents: how much later than the quickest updates usually arrive.
+var _jitter := 0.0
 var _walk := 0.0
 var _send_timer := 0.0
 
@@ -116,8 +136,13 @@ func _physics_process(delta: float) -> void:
 		if _send_timer <= 0.0:
 			_send_timer = SEND_RATE
 			_send_state()
-	else:
+	elif _snaps.is_empty():
 		position = position.lerp(_target, minf(1.0, delta * 15.0))
+	else:
+		var behind := minf(MAX_DELAY, INTERP_DELAY + _jitter * 2.0)
+		var p := _interpolated(net_clock() - _clock_gap - behind)
+		# Ease out any correction (an update that didn't match the guess).
+		position = p if position.distance_to(p) < 2.0 else position.lerp(p, minf(1.0, delta * 25.0))
 	if moving or searching:
 		_walk += delta * (15.0 if running else 12.0)
 	attack_anim = maxf(0.0, attack_anim - delta)
@@ -332,12 +357,20 @@ func _enter(dir: int) -> Vector2:
 
 
 func _send_state() -> void:
-	if multiplayer.has_multiplayer_peer() and multiplayer.get_peers().size() > 0:
-		net_state.rpc(room, position, facing, (2 if running else 1) if moving else 0, searching, vent)
+	# (Not while rejoining after a drop, until the host says this is us.)
+	if multiplayer.has_multiplayer_peer() and multiplayer.get_peers().size() > 0 \
+			and is_multiplayer_authority():
+		net_state.rpc(room, position, facing, (2 if running else 1) if moving else 0, searching, vent,
+				net_clock())
+
+
+## Seconds of game time on this device: what updates are stamped with.
+static func net_clock() -> float:
+	return Engine.get_physics_frames() / float(Engine.physics_ticks_per_second)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered")
-func net_state(r: Vector2i, pos: Vector2, f: float, m: int, s: bool, v := -1) -> void:
+func net_state(r: Vector2i, pos: Vector2, f: float, m: int, s: bool, v := -1, t := -1.0) -> void:
 	if v != vent:
 		# The other tablet's agent went into, or came out of, a vent.
 		if v >= 0:
@@ -348,17 +381,59 @@ func net_state(r: Vector2i, pos: Vector2, f: float, m: int, s: bool, v := -1) ->
 			vent = -1
 			room = r
 			position = pos
-			_target = pos
+			_snaps.clear()
 			_pop_fx = 0.35
 			vent_moved.emit(false)
 	searching = s
 	if r != room:
+		# Through a door (or back at the start): jump, don't glide.
 		room = r
 		position = pos
+		_snaps.clear()
 	_target = pos
 	facing = f
 	moving = m > 0
 	running = m == 2
+	heard_at = net_clock()
+	if t >= 0.0:
+		_remember(t, pos)
+
+
+## Files an update stamped `t` by the sender, for drawing a moment later.
+func _remember(t: float, pos: Vector2) -> void:
+	var gap := net_clock() - t
+	# The smallest gap seen is the quickest news gets here. Let it creep up,
+	# in case the two clocks drift apart.
+	_clock_gap = gap if gap < _clock_gap else _clock_gap + minf(gap - _clock_gap, 0.0005)
+	_jitter = lerpf(_jitter, gap - _clock_gap, 0.05)
+	if not _snaps.is_empty() and t <= _snaps.back()[0]:
+		return
+	_snaps.append([t, pos])
+	if _snaps.size() > 40:
+		_snaps.pop_front()
+
+
+## Where the sender's agent was at its time `t`, between the updates either
+## side; past the newest, a little further the way it was going.
+func _interpolated(t: float) -> Vector2:
+	while _snaps.size() > 2 and _snaps[1][0] <= t:
+		_snaps.pop_front()
+	var a: Array = _snaps[0]
+	if t <= a[0] or _snaps.size() == 1:
+		return a[1] if t <= a[0] else _snaps.back()[1]
+	var b: Array = _snaps[1]
+	var span: float = b[0] - a[0]
+	if t < b[0]:
+		return (a[1] as Vector2).lerp(b[1], (t - a[0]) / span)
+	if span > 0.25:
+		return b[1]   # (a long silence: don't guess)
+	var ahead := minf(t - b[0], MAX_EXTRAPOLATE)
+	return (b[1] as Vector2) + ((b[1] as Vector2) - a[1]) / span * ahead
+
+
+## Forgets the updates in hand (their device dropped out, or they jumped).
+func forget_updates() -> void:
+	_snaps.clear()
 
 
 ## Draws this agent onto the room renderer `ci` (so it can be depth-sorted
@@ -537,6 +612,8 @@ func _paint_sprite(ci: CanvasItem) -> void:
 		tint = tint.lerp(Color(1.0, 0.45, 0.45), hurt_time / 0.3)
 	if protect_time > 0.0 and ko_time <= 0.0:
 		tint.a = 0.35 if int(Time.get_ticks_msec() / 90) % 2 == 0 else 0.85
+	if away:
+		tint.a *= 0.4
 	ci.draw_set_transform(foot, tilt, Vector2(scale_f, scale_f * squash))
 	ci.draw_texture_rect_region(tex, Rect2(-anchor + offset, region.size), region, tint)
 	if xray:
@@ -627,8 +704,9 @@ func _paint_overlays(ci: CanvasItem, foot: Vector2, ko: bool, top := 104.0) -> v
 	# Name tag (unflipped)
 	var font := ThemeDB.fallback_font
 	var size := int(16 * Ui.scale())
-	var w := font.get_string_size(display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-	ci.draw_string(font, foot + Vector2(-w / 2 + 9, -top), display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent)
+	var tag := display_name + ("  · NO SIGNAL" if away else "")
+	var w := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	ci.draw_string(font, foot + Vector2(-w / 2 + 9, -top), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, size, accent)
 	Icons.mark(ci, mark, foot + Vector2(-w / 2 - 5, -top - size * 0.33), 6.0 * Ui.scale(), accent)
 	for i in max_hp:
 		var pip := foot + Vector2((i - (max_hp - 1) / 2.0) * 12.0, -top + 6.0)
