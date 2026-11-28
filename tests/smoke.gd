@@ -83,6 +83,12 @@ func _check_worlds() -> void:
 		for item in World.INTEL + [World.SMOKE, World.BUG, World.DECOY]:
 			_check(items.count(item) == 1, "exactly one " + item + tag)
 		_check(w.opening(w.exit_room, w.exit_dir) == 2, "exit on an outer wall" + tag)
+		var sr: Vector2i = w.secure_room
+		_check(sr.x >= 0 and not sr in starts and sr != w.exit_room and sr != w.kennel[0],
+				"a secure room, not a start, exit or kennel room" + tag)
+		var in_secure: Array = w.hidden.keys().filter(func(k): return k.begins_with("%d,%d," % [sr.x, sr.y]))
+		_check(not in_secure.any(func(k): return w.hidden[k] == World.KEYCARD), "the KEYCARD isn't locked in" + tag)
+		_check(in_secure.any(func(k): return w.hidden[k] in World.INTEL), "intel worth getting in for" + tag)
 		var kennels := 0
 		for r in w.rooms:
 			for f in w.rooms[r]["furniture"]:

@@ -339,6 +339,8 @@ func _think() -> void:
 ## the bot can actually pick up right now.
 func _targets_in(room: Vector2i) -> Array:
 	var out := []
+	if room == world().secure_room and room != agent.room and not agent.has_keycard:
+		return out   # locked, and no KEYCARD
 	var items: Array = world().furniture(room)
 	for i in items.size():
 		var key := World.furniture_key(room, i)
@@ -427,7 +429,7 @@ func _route_step(from: Vector2i, target: Vector2i) -> Dictionary:
 		var near := _next_room(r, target)
 		# Prefer the door the old router would pick (it avoids own tripwires).
 		for d in World.DIR_VEC:
-			if world().has_door(r, d):
+			if world().has_door(r, d) and (agent.has_keycard or not world().locked(r, d)):
 				var n: Vector2i = r + World.DIR_VEC[d]
 				if n == near:
 					steps.push_front([n, {"type": "door", "dir": d}])

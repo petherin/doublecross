@@ -1,5 +1,5 @@
-"""Other characters to play as, besides the spy: an alien, a monster and a
-robot. They share the spy's skeleton, poses and camera (agent_model.py), so
+"""Other characters to play as, besides the spy: an alien, a monster, a
+robot, a gorilla in a tuxedo, a ghost in a sheet and a cardboard box. They share the spy's skeleton, poses and camera (agent_model.py), so
 they animate, fall over and crawl through vents just the same.
 
 Each is rendered once. The part that shows which player it is (the alien's
@@ -412,4 +412,253 @@ class Robot(AM.Agent):
         _prim_box("gap", (0.04, 0.04, 0.06), (0.31, 0, -0.02), m["dark"], self.cosh, (0, 0, 0), 0)
 
 
-SKINS = {"alien": Alien, "monster": Monster, "robot": Robot}
+class Gorilla(AM.Agent):
+    """A great silverback in a tuxedo, with a banana for a cosh. The bow tie
+    and cummerbund are the accent."""
+
+    def _materials(self, c):
+        return {
+            "fur": fur("fur", (0.06, 0.06, 0.07)),
+            "silver": fur("silver", (0.32, 0.32, 0.34), 90.0),
+            "skin": _principled("skin", (0.16, 0.14, 0.13), 0.55, coat=0.2),
+            "tux": _fabric("tux", (0.03, 0.03, 0.035), scale=260, strength=0.1, sheen=0.4),
+            "satin": _principled("satin", (0.02, 0.02, 0.025), 0.2, coat=0.6),
+            "shirt": _principled("shirt", (0.92, 0.92, 0.9), 0.5),
+            "tie": accent("tie", 0.3, coat=0.5),
+            "sash": accent("sash", 0.35, coat=0.3, shade=0.85),
+            "eye": _principled("eye", (0.12, 0.06, 0.02), 0.1, coat=1.0),
+            "banana": _principled("banana", (0.95, 0.8, 0.2), 0.45),
+            "stalk": _principled("stalk", (0.3, 0.22, 0.1), 0.6),
+        }
+
+    def _body(self, m):
+        self.points = {}
+        self.coat = SkinPart(
+            "jacket", m["tux"],
+            ["coat_neck", "chest", "spine", "pelvis", "sh_l", "elbow_l", "wrist_l", "sh_r", "elbow_r", "wrist_r"],
+            [(0, 1), (1, 2), (2, 3), (1, 4), (4, 5), (5, 6), (1, 7), (7, 8), (8, 9)],
+            [(0.15, 0.2), (0.21, 0.31), (0.18, 0.25), (0.17, 0.23), 0.11, 0.095, 0.085, 0.11, 0.095, 0.085],
+            self.rig)
+        self.legs = SkinPart(
+            "trousers", m["tux"],
+            ["pelvis", "hip_l", "knee_l", "ankle_l", "hip_r", "knee_r", "ankle_r"],
+            [(0, 1), (1, 2), (2, 3), (0, 4), (4, 5), (5, 6)],
+            [(0.15, 0.21), 0.1, 0.085, 0.075, 0.1, 0.085, 0.075],
+            self.rig)
+        self.shoes = SkinPart(
+            "feet", m["skin"],
+            ["ankle_l", "toe_l", "heel_l", "ankle_r", "toe_r", "heel_r"],
+            [(0, 1), (0, 2), (3, 4), (3, 5)],
+            [(0.065, 0.07), (0.06, 0.075), (0.055, 0.055), (0.065, 0.07), (0.06, 0.075), (0.055, 0.055)],
+            self.rig)
+        self.gloves = SkinPart(
+            "hands", m["skin"],
+            ["wrist_l", "hand_l", "thumb_l", "wrist_r", "hand_r", "thumb_r"],
+            [(0, 1), (0, 2), (3, 4), (3, 5)],
+            [0.065, (0.06, 0.075), 0.03, 0.065, (0.06, 0.075), 0.03],
+            self.rig)
+        self.neck = SkinPart("neck", m["fur"], ["chest_top", "head_base"], [(0, 1)], [0.12, 0.12], self.rig, 1)
+        self.parts = [self.coat, self.legs, self.shoes, self.gloves, self.neck]
+
+    def _head(self, m, colors):
+        self.attach["head"] = _empty("head_rig", self.rig)
+        head = _empty("head_scale", self.attach["head"])
+        head.scale = (1.3, 1.3, 1.3)
+        _prim_sphere("skull", 1.0, (-0.01, 0, 0.07), (0.15, 0.15, 0.16), m["fur"], head, 32)
+        _prim_sphere("crest", 1.0, (-0.04, 0, 0.17), (0.11, 0.06, 0.08), m["fur"], head, 20)
+        _prim_sphere("silver", 1.0, (-0.08, 0, 0.06), (0.08, 0.14, 0.12), m["silver"], head, 20)
+        # The face: a leathery muzzle under a heavy brow.
+        _prim_sphere("face", 1.0, (0.09, 0, 0.04), (0.08, 0.115, 0.1), m["skin"], head, 24)
+        _prim_sphere("muzzle", 1.0, (0.125, 0, -0.03), (0.07, 0.1, 0.065), m["skin"], head, 24)
+        _prim_sphere("brow", 1.0, (0.135, 0, 0.085), (0.035, 0.12, 0.028), m["skin"], head, 20)
+        for s in (1, -1):
+            _prim_sphere("eye", 0.016, (0.152, 0.04 * s, 0.055), (1, 1, 1), m["eye"], head, 12)
+            _prim_sphere("nostril", 0.014, (0.19, 0.018 * s, -0.01), (0.6, 1, 0.8), m["satin"], head, 10)
+            _prim_sphere("ear", 1.0, (0.01, 0.15 * s, 0.05), (0.02, 0.02, 0.03), m["skin"], head, 12)
+
+    def _tailoring(self, m):
+        chest = _empty("chest_rig", self.rig)
+        spine = _empty("spine_rig", self.rig)
+        self.attach.update({"chest": chest, "spine": spine})
+        # Shirt front, satin lapels, a bow tie and a cummerbund.
+        _prim_sphere("shirt", 1.0, (0.185, 0, -0.02), (0.035, 0.1, 0.16), m["shirt"], chest, 20)
+        for s in (1, -1):
+            lap = _prim_box("lapel", (0.02, 0.06, 0.24), (0.19, 0.085 * s, -0.01), m["satin"], chest,
+                            (math.radians(-20 * s), 0, 0), 0.005)
+            lap.scale = (1, 1, 1)
+            _prim_sphere("bow", 1.0, (0.215, 0.035 * s, 0.13), (0.018, 0.035, 0.025), m["tie"], chest, 12)
+        _prim_sphere("knot", 0.016, (0.225, 0, 0.13), (1, 1, 1), m["tie"], chest, 10)
+        band = _lathe("cummerbund", [(0.178, -0.05), (0.18, 0.05)], m["sash"], spine, 40, cap_top=False)
+        band.scale = (1.0, 1.36, 1.0)
+        band.modifiers.new("thick", "SOLIDIFY").thickness = 0.02
+        for z in (-0.03, 0.0, 0.03):
+            _prim_box("pleat", (0.01, 0.2, 0.004), (0.185, 0, z), m["satin"], spine, (0, 0, 0), 0)
+
+    def _cosh(self, m):
+        """A banana instead of a cosh."""
+        hand = _empty("hand_r_rig", self.rig)
+        self.attach["hand_r"] = hand
+        self.cosh = _empty("cosh", hand)
+        b = SkinPart("banana", m["banana"], ["a", "b", "c", "d"], [(0, 1), (1, 2), (2, 3)],
+                     [0.02, 0.035, 0.034, 0.015], self.cosh, 2)
+        b.update({"a": Vector((-0.02, 0, -0.02)), "b": Vector((0.1, 0, 0.01)), "c": Vector((0.22, 0, 0.0)),
+                  "d": Vector((0.3, 0, -0.05))})
+        _prim_sphere("stalk", 0.012, (-0.03, 0, -0.02), (1, 1, 1), m["stalk"], self.cosh, 8)
+
+
+class Ghost(AM.Agent):
+    """A ghost in a sheet (the accent: the whole sheet takes the player's
+    colour), with eye holes, floating along, rattling a ball and chain."""
+
+    def _materials(self, c):
+        return {
+            "sheet": accent("sheet", fabric=True),
+            "hole": _principled("hole", (0.005, 0.005, 0.008), 0.9),
+            "iron": _principled("iron", (0.2, 0.2, 0.22), 0.4, metal=0.9),
+            "chain": _principled("chain", (0.5, 0.5, 0.52), 0.3, metal=1.0),
+        }
+
+    def _body(self, m):
+        self.points = {}
+        self.coat = SkinPart(
+            "sheet", m["sheet"],
+            ["crown", "head_c", "coat_neck", "chest", "spine", "pelvis", "skirt", "hem",
+             "sh_l", "elbow_l", "wrist_l", "flap_l", "sh_r", "elbow_r", "wrist_r", "flap_r"],
+            [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 7),
+             (3, 8), (8, 9), (9, 10), (10, 11), (3, 12), (12, 13), (13, 14), (14, 15)],
+            [0.05, (0.2, 0.21), (0.16, 0.19), (0.22, 0.28), (0.24, 0.3), (0.27, 0.32), (0.3, 0.34), (0.34, 0.37),
+             0.1, 0.085, 0.09, 0.05, 0.1, 0.085, 0.09, 0.05],
+            self.rig)
+        self.parts = [self.coat]
+
+    def extra_points(self, J, P):
+        P["head_c"] = (J["head"] @ Matrix.Translation((0.0, 0, 0.1))).to_translation()
+        P["crown"] = (J["head"] @ Matrix.Translation((-0.01, 0, 0.3))).to_translation()
+        P["hem"] = (J["pelvis"] @ Matrix.Translation((0.03, 0, -0.78))).to_translation()
+        for s in ("l", "r"):
+            P["flap_" + s] = (J["hand_" + s] @ Matrix.Translation((0.0, 0, -0.06))).to_translation()
+
+    def _head(self, m, colors):
+        self.attach["head"] = _empty("head_rig", self.rig)
+        head = self.attach["head"]
+        # Two eye holes and a round "ooh" of a mouth, cut in the sheet.
+        for s in (1, -1):
+            e = _prim_sphere("eyehole", 1.0, (0.192, 0.07 * s, 0.14), (0.012, 0.035, 0.048), m["hole"], head, 16)
+            e.rotation_euler = (math.radians(12 * s), 0, 0)
+        _prim_sphere("mouthhole", 1.0, (0.198, 0, 0.04), (0.012, 0.032, 0.04), m["hole"], head, 16)
+
+    def _tailoring(self, m):
+        pass
+
+    def _cosh(self, m):
+        """A ball and chain instead of a cosh."""
+        hand = _empty("hand_r_rig", self.rig)
+        self.attach["hand_r"] = hand
+        self.cosh = _empty("cosh", hand)
+        for k in range(5):
+            link = _lathe("link", [(0.02, -0.006), (0.028, 0.0), (0.02, 0.006)], m["chain"], self.cosh, 12,
+                          cap_top=False)
+            link.location = (0.04 + k * 0.045, 0, -0.02)
+            link.rotation_euler = (math.radians(90 * (k % 2)), math.radians(90), 0)
+        _prim_sphere("ball", 0.065, (0.3, 0, -0.02), (1, 1, 1), m["iron"], self.cosh, 20)
+
+
+class Box(AM.Agent):
+    """The oldest disguise in the book: a cardboard box with legs sticking
+    out of the bottom and a pair of eyes peering through a slot. The parcel
+    tape and the shipping label are the accent."""
+
+    def _materials(self, c):
+        return {
+            "card": _fabric("card", (0.56, 0.4, 0.23), scale=40, strength=0.15, rough=0.9, sheen=0.0),
+            "card_dark": _principled("card_dark", (0.3, 0.2, 0.11), 0.9),
+            "tape": accent("tape", 0.35, coat=0.4),
+            "label": accent("label", 0.7, shade=1.0),
+            "ink": _principled("ink", (0.05, 0.05, 0.06), 0.8),
+            "slot": _principled("slot", (0.01, 0.01, 0.012), 0.9),
+            "eye": _principled("eye", (0.96, 0.96, 0.93), 0.2, coat=0.6),
+            "pupil": _principled("pupil", (0.01, 0.01, 0.01), 0.1, coat=1.0),
+            "trousers": _fabric("trousers", (0.06, 0.065, 0.08), scale=260, strength=0.15),
+            "sleeve": _fabric("sleeve", (0.12, 0.12, 0.14), scale=200, strength=0.15),
+            "glove": _principled("glove", (0.035, 0.03, 0.03), 0.28, coat=0.4),
+            "shoe": _principled("shoe", (0.02, 0.02, 0.022), 0.15, coat=0.8),
+            "paper": _principled("paper", (0.88, 0.86, 0.8), 0.7),
+        }
+
+    def _body(self, m):
+        self.points = {}
+        self.legs = SkinPart(
+            "trousers", m["trousers"],
+            ["pelvis", "hip_l", "knee_l", "ankle_l", "hip_r", "knee_r", "ankle_r"],
+            [(0, 1), (1, 2), (2, 3), (0, 4), (4, 5), (5, 6)],
+            [(0.12, 0.18), 0.085, 0.07, 0.06, 0.085, 0.07, 0.06],
+            self.rig)
+        self.shoes = SkinPart(
+            "shoes", m["shoe"],
+            ["ankle_l", "toe_l", "heel_l", "ankle_r", "toe_r", "heel_r"],
+            [(0, 1), (0, 2), (3, 4), (3, 5)],
+            [(0.05, 0.055), (0.045, 0.05), (0.045, 0.048), (0.05, 0.055), (0.045, 0.05), (0.045, 0.048)],
+            self.rig)
+        self.coat = SkinPart(
+            "sleeves", m["sleeve"],
+            ["sh_l", "elbow_l", "wrist_l", "sh_r", "elbow_r", "wrist_r"],
+            [(0, 1), (1, 2), (3, 4), (4, 5)],
+            [0.07, 0.06, 0.055, 0.07, 0.06, 0.055],
+            self.rig)
+        self.gloves = SkinPart(
+            "gloves", m["glove"],
+            ["wrist_l", "hand_l", "thumb_l", "wrist_r", "hand_r", "thumb_r"],
+            [(0, 1), (0, 2), (3, 4), (3, 5)],
+            [(0.04, 0.045), (0.042, 0.052), 0.02, (0.04, 0.045), (0.042, 0.052), 0.02],
+            self.rig)
+        self.parts = [self.legs, self.shoes, self.coat, self.gloves]
+
+    def _head(self, m, colors):
+        self.attach["head"] = _empty("head_rig", self.rig)   # (inside the box)
+
+    def _tailoring(self, m):
+        spine = _empty("spine_rig", self.rig)
+        self.attach["spine"] = spine
+        w, d, h = 0.5, 0.58, 0.92
+        z = 0.24
+        _prim_box("box", (w, d, h), (0.0, 0, z), m["card"], spine, (0, 0, 0), 0.008)
+        # Top flaps, folded half up.
+        for s in (1, -1):
+            _prim_box("flap", (w * 0.98, d * 0.48, 0.01), (0.0, d * 0.25 * s, z + h / 2 + 0.06), m["card"], spine,
+                      (math.radians(-35 * s), 0, 0), 0.003)
+        # Parcel tape over the top and down the front and back.
+        _prim_box("tape_top", (w + 0.004, 0.09, 0.006), (0, 0, z + h / 2 + 0.002), m["tape"], spine, (0, 0, 0), 0)
+        for x in (1, -1):
+            _prim_box("tape_side", (0.006, 0.09, 0.24), (x * (w / 2 + 0.002), 0, z + h / 2 - 0.12), m["tape"], spine,
+                      (0, 0, 0), 0)
+        # A shipping label on each side, with lines of ink and an arrow.
+        for y in (1, -1):
+            _prim_box("label", (0.26, 0.006, 0.18), (-0.02, y * (d / 2 + 0.003), z - 0.12), m["label"], spine,
+                      (0, 0, 0), 0)
+            for k in range(3):
+                _prim_box("line", (0.18, 0.004, 0.012), (-0.02, y * (d / 2 + 0.007), z - 0.07 - k * 0.04), m["ink"],
+                          spine, (0, 0, 0), 0)
+            _prim_box("arrow", (0.03, 0.004, 0.12), (0.12, y * (d / 2 + 0.007), z + 0.18), m["card_dark"], spine,
+                      (0, 0, 0), 0)
+        # The eye slot, and two eyes peering out of it.
+        _prim_box("slot", (0.012, 0.26, 0.06), (w / 2 + 0.002, 0, z + 0.26), m["slot"], spine, (0, 0, 0), 0)
+        for s in (1, -1):
+            _prim_sphere("eye", 0.026, (w / 2 - 0.006, 0.05 * s, z + 0.26), (1, 1, 1), m["eye"], spine, 12)
+            _prim_sphere("pupil", 0.012, (w / 2 + 0.014, 0.05 * s, z + 0.258), (0.5, 1, 1), m["pupil"], spine, 10)
+
+    def _cosh(self, m):
+        """A rolled-up newspaper instead of a cosh."""
+        hand = _empty("hand_r_rig", self.rig)
+        self.attach["hand_r"] = hand
+        self.cosh = _empty("cosh", hand)
+        roll = _lathe("paper", [(0.0, 0.0), (0.035, 0.0), (0.035, 0.34), (0.0, 0.34)], m["paper"], self.cosh, 20,
+                      cap_top=False)
+        roll.rotation_euler = (0, math.radians(90), 0)
+        roll.location = (-0.04, 0, -0.02)
+        for k in range(4):
+            band = _lathe("print", [(0.0362, 0.0), (0.0362, 0.03)], m["ink"], self.cosh, 20, cap_top=False)
+            band.rotation_euler = (0, math.radians(90), 0)
+            band.location = (0.02 + k * 0.07, 0, -0.02)
+
+
+SKINS = {"alien": Alien, "monster": Monster, "robot": Robot, "gorilla": Gorilla, "ghost": Ghost, "box": Box}

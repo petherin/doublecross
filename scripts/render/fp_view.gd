@@ -55,6 +55,7 @@ var _env: WorldEnvironment
 var _furniture: Array = []        # MeshInstance3D roots, by furniture index
 var _cutouts := {}                # Agent -> Sprite3D
 var _labels := {}                 # Agent -> Label3D
+var _has_keycard := false
 var _tinted := {}                 # Agent -> Sprite3D of its player-colour parts (skins)
 var _highlight_mat: StandardMaterial3D
 var _models := {}
@@ -170,6 +171,7 @@ func rebuild(p_world: World, p_room: Vector2i) -> void:
 ## Follows the local agent and draws the others; `highlight` is the
 ## furniture index the player can search (or -1).
 func update_view(me: Agent, agents: Array, highlight: int, delta: float) -> void:
+	_has_keycard = me.has_keycard
 	_t += delta
 	# Your own knockouts, felt: the view reels when stunned, judders when
 	# shocked, and drops to the floor when you're taken out.
@@ -248,6 +250,8 @@ func _build_shell(r_room: Vector2i, tint: Color, from_dir: int) -> void:
 			_decor(a, b, w[2], spans, tint, dir)
 		if opening != 0:
 			_wall(a + along * (mid_t - dh), a + along * (mid_t + dh), DOOR_H, WALL_H, w[2], tint)
+			if from_dir == -1 and (world.locked(r_room, dir) or (r_room == world.secure_room and opening == 1)):
+				_security_bars(a + along * mid_t, along, w[2], r_room == world.secure_room or _has_keycard)
 			# Doors from the room we're in lead to rooms we've built; others are dark.
 			if opening == 1 and from_dir != -1 and dir != from_dir:
 				# Out of a room next door: a dim corridor running on into the base.
@@ -290,6 +294,19 @@ func _decor(a: Vector2, b: Vector2, yaw: float, spans: Array, tint: Color, dir: 
 	var inward := Vector3(sin(yaw), 0.0, cos(yaw)) * 0.8
 	_quad(Vector2(length, FpDecor.BAND_H), Vector3(mid.x, DECOR_Y + FpDecor.BAND_H / 2.0, mid.y) + inward,
 			Vector3(0.0, yaw, 0.0), m)
+
+
+## Glowing bars across a doorway of the secure room: red while it's
+## locked to you, green when you can go through.
+func _security_bars(at: Vector2, along: Vector2, yaw: float, open: bool) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.36, 1.0, 0.54, 0.35) if open else Color(1.0, 0.23, 0.23, 0.8)
+	var dh := World.DOOR_HALF
+	for k in 7:
+		var p := at + along * (-dh + 10.0 + k * (dh * 2.0 - 20.0) / 6.0)
+		_quad(Vector2(3.0, DOOR_H - 6.0), Vector3(p.x, (DOOR_H - 6.0) / 2.0, p.y), Vector3(0.0, yaw, 0.0), mat)
 
 
 ## A dark passage beyond a doorway, or daylight beyond the exit.

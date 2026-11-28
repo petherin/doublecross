@@ -181,7 +181,8 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	rules = p_rules
 	self.bot_level = bot_level
 	max_traps = clampi(int(rules.get("traps", MAX_TRAPS)), 1, 9)
-	world = World.new(seed_value, ids.size(), 1 if rules.get("cases", "usual") == "one" else -1)
+	world = World.new(seed_value, ids.size(), 1 if rules.get("cases", "usual") == "one" else -1,
+			rules.get("locks", "on") != "off")
 	# The clock grows with the base: the setting is for a 3x3 base.
 	time_limit = minutes * 60.0 * world.rooms.size() / 9.0
 	contents = world.hidden.duplicate()
@@ -287,6 +288,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	local_agent.trap_finished.connect(_on_local_trap_finished)
 	local_agent.door_passed.connect(_on_local_door_passed)
 	local_agent.exit_touched.connect(_on_exit_touched)
+	local_agent.door_locked.connect(gadgets.on_door_locked)
 	_on_room_changed(local_agent.room, false)
 	# The briefing: everyone waits until it self-destructs (or is skipped).
 	var rivals := "AGENT UNKNOWN is"
@@ -1155,6 +1157,7 @@ func sync_state(p_contents: Dictionary, p_inventories: Dictionary, p_traps: Dict
 	for id in inventories:
 		if _agent_by_id.has(id):
 			_agent_by_id[id].has_case = inventories[id]["case"]
+			_agent_by_id[id].has_keycard = inventories[id]["items"].has(World.KEYCARD)
 			_agent_by_id[id].hp = inventories[id]["hp"]
 	var mine := {}
 	for k in traps:

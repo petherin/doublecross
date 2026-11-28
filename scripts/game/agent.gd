@@ -4,6 +4,8 @@ extends Node2D
 
 ## Emitted when the agent gloats (see shout()).
 signal taunted
+## Walked into a door that's locked to you (the secure room, no KEYCARD).
+signal door_locked
 ## Host: this agent's player wants to use a gadget (see request_gadget()).
 signal gadget_requested(gadget: String)
 signal room_changed(room: Vector2i)
@@ -108,6 +110,8 @@ var away := false
 ## Remote agents: when (net_clock) the last update arrived from their device.
 var heard_at := -1.0
 var has_case := false
+## Carrying the real KEYCARD (it opens the secure room's doors).
+var has_keycard := false
 ## True while rummaging through furniture (sent to the other tablet too).
 var searching := false
 var search_progress := 0.0
@@ -367,7 +371,12 @@ func _resolve_walls(p: Vector2) -> Vector2:
 		if (p[ax] - (wall - out * RADIUS)) * out <= 0.0:
 			continue
 		var kind := world.opening(room, dir)
-		if kind != 0 and absf(position[other] - c[other]) <= gap:
+		var in_doorway := absf(position[other] - c[other]) <= gap
+		if kind == 1 and not has_keycard and world.locked(room, dir):
+			kind = 0   # the secure room: no KEYCARD, no entry
+			if in_doorway:
+				door_locked.emit()
+		if kind != 0 and in_doorway:
 			p[other] = clampf(p[other], c[other] - gap, c[other] + gap)
 			if (p[ax] - wall) * out > through:
 				if kind == 1:

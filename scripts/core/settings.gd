@@ -27,6 +27,7 @@ var player_name := ""
 var rule_traps := 3
 var rule_cases := "usual"
 var rule_exit := "shown"
+var rule_locks := "on"
 ## Who you play as: "spy", "alien", "monster" or "robot".
 var skin := "spy"
 
@@ -50,12 +51,13 @@ func _ready() -> void:
 		rule_traps = cfg.get_value("rules", "traps", rule_traps)
 		rule_cases = cfg.get_value("rules", "cases", rule_cases)
 		rule_exit = cfg.get_value("rules", "exit", rule_exit)
+		rule_locks = cfg.get_value("rules", "locks", rule_locks)
 	changed.emit()
 
 
 ## The rules this device sets when it hosts (or plays the bots).
 func match_rules() -> Dictionary:
-	return {"traps": rule_traps, "cases": rule_cases, "exit": rule_exit}
+	return {"traps": rule_traps, "cases": rule_cases, "exit": rule_exit, "locks": rule_locks}
 
 
 func save() -> void:
@@ -76,6 +78,7 @@ func save() -> void:
 	cfg.set_value("rules", "traps", rule_traps)
 	cfg.set_value("rules", "cases", rule_cases)
 	cfg.set_value("rules", "exit", rule_exit)
+	cfg.set_value("rules", "locks", rule_locks)
 	cfg.save(PATH)
 	changed.emit()
 
