@@ -11,6 +11,9 @@ signal start_requested
 const Ui = preload("res://scripts/ui/ui.gd")
 const Style = preload("res://scripts/ui/style.gd")
 const Art = preload("res://scripts/render/art.gd")
+const Agent = preload("res://scripts/game/agent.gd")
+## The host's colour: your disguise is shown in it on the case file.
+const CRIMSON := Color("ff5a5f")
 
 const HELP := [
 	["THE MISSION", "Recover the [b]PASSPORT, CASH, MICROFILM[/b] and [b]KEYCARD[/b] hidden in the furniture, "
@@ -82,6 +85,7 @@ func _ready() -> void:
 	_art.draw.connect(_draw_dossier)
 	_content.add_child(_art)
 	_load_photos()
+	_add_disguise_picker()
 
 	# ---- Right page: mission orders.
 	var name_row := HBoxContainer.new()
@@ -321,6 +325,39 @@ func _hook_clicks(n: Node) -> void:
 
 # ------------------------------------------------------------------ the case file art
 
+## ◀ ▶ under your photo (or tap the photo) to pick who you play as.
+func _add_disguise_picker() -> void:
+	var prev := _small_button("◀", func(): _change_disguise(-1))
+	prev.position = Vector2(80, 472)
+	prev.custom_minimum_size = Vector2(44, 56)
+	prev.tooltip_text = "Previous disguise"
+	_content.add_child(prev)
+	var next := _small_button("▶", func(): _change_disguise(1))
+	next.position = Vector2(300, 472)
+	next.custom_minimum_size = Vector2(44, 56)
+	next.tooltip_text = "Next disguise"
+	_content.add_child(next)
+	for arrow in [prev, next]:
+		arrow.add_theme_font_size_override("font_size", 32)
+		arrow.add_theme_color_override("font_color", Style.RED_INK)
+	var photo := Button.new()
+	photo.flat = true
+	photo.position = Vector2(160, 455)
+	photo.size = Vector2(108, 150)
+	photo.focus_mode = Control.FOCUS_NONE
+	photo.tooltip_text = "Change disguise"
+	photo.pressed.connect(func(): _change_disguise(1))
+	_content.add_child(photo)
+
+
+func _change_disguise(step: int) -> void:
+	var options := Agent.SKINS.filter(func(k): return k == "spy" or _photos.has(k))
+	var i := options.find(Settings.skin)
+	Settings.skin = options[posmod(i + step, options.size())]
+	Settings.save()
+	_art.queue_redraw()
+
+
 func _load_photos() -> void:
 	var path := "res://assets/sprites/agents.json"
 	if not FileAccess.file_exists(path):
@@ -337,7 +374,10 @@ func _load_photos() -> void:
 		# Packed frames are trimmed: rebuild the full frame box around the trim.
 		var r: Array = m["rects"][sheet][fid]
 		var box := Rect2(r[0] - r[4], r[1] - r[5], fsize, fsize)
-		_photos[sheet] = [load(m["sheets"][sheet]), box, Rect2(r[0], r[1], r[2], r[3])]
+		var tint: Texture2D = null
+		if m.get("tints", {}).has(sheet) and ResourceLoader.exists(m["tints"][sheet]):
+			tint = load(m["tints"][sheet])
+		_photos[sheet] = [load(m["sheets"][sheet]), box, Rect2(r[0], r[1], r[2], r[3]), tint]
 
 
 func _photo(ci: CanvasItem, r: Rect2, who: String) -> void:
@@ -357,6 +397,8 @@ func _photo(ci: CanvasItem, r: Rect2, who: String) -> void:
 			var k := r.size / crop.size
 			var dest := Rect2(r.position + (vis.position - crop.position) * k, vis.size * k)
 			ci.draw_texture_rect_region(tex, dest, vis)
+			if _photos[who][3] != null:
+				ci.draw_texture_rect_region(_photos[who][3], dest, vis, CRIMSON)
 	ci.draw_rect(r, Color(1.0, 0.9, 0.7, 0.08))
 
 
@@ -385,7 +427,10 @@ func _draw_dossier() -> void:
 		a.draw_rect(Rect2(120 + cw, 374, 11, 22), Color(Style.INK, 0.8))
 
 	# Polaroids of the two subjects, taped in.
-	Style.draw_polaroid(a, Vector2(212, 545), -0.09, "SUBJECT: CRIMSON", func(ci, r): _photo(ci, r, "crimson"))
+	# The first is you, as whoever you've chosen to be (◀ ▶ to change).
+	var me: String = Settings.skin if _photos.has(Settings.skin) else "crimson"
+	var caption := "YOU: " + ("SPY" if me == "crimson" else me.to_upper())
+	Style.draw_polaroid(a, Vector2(212, 545), -0.09, caption, func(ci, r): _photo(ci, r, me))
 	Style.draw_polaroid(a, Vector2(420, 552), 0.07, "SUBJECT: COBALT", func(ci, r): _photo(ci, r, "cobalt"))
 	Style.draw_tape(a, Vector2(200, 445), -0.3)
 	Style.draw_tape(a, Vector2(440, 452), 0.25)

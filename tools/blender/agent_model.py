@@ -227,6 +227,44 @@ def _lathe(name, profile, material, parent, segs=48, shape=None, cap_top=True):
     return _mesh_obj(name, verts, faces, material, parent)
 
 
+def fedora(head, hat_mat, band_mat, loc, scale=1.0):
+    """The spy's fedora (curved snap brim, pinched crown, band and bow),
+    on `head` at `loc`."""
+    hat = _empty("hat_rig", head)
+    hat.location = loc
+    hat.scale = (scale, scale, scale)
+    hat.rotation_euler = (0, math.radians(-4), math.radians(4))
+    profile = [(0.245, -0.005), (0.235, 0.0), (0.19, 0.006), (0.162, 0.012), (0.158, 0.05),
+               (0.15, 0.115), (0.135, 0.15), (0.1, 0.165), (0.05, 0.145), (0.0, 0.135)]
+
+    def hat_shape(th, r, z, i):
+        front = math.cos(th)
+        if i <= 2:                       # snap brim: down at the front, up at the back
+            z += -0.04 * max(0.0, front) ** 1.5 + 0.03 * max(0.0, -front) ** 1.5 * (1 if i == 0 else 0.6)
+        if i >= 5:                       # front pinches
+            pinch = max(0.0, front - 0.45) / 0.55
+            side = abs(math.sin(th))
+            r *= 1.0 - 0.16 * pinch * side
+            z -= 0.02 * pinch
+        if i >= 7:                       # long centre dent
+            z -= 0.015 * (1 - abs(math.sin(th)))
+        r *= 1.0 + 0.06 * abs(math.cos(th))   # oval, longer front-to-back
+        return r, z
+
+    crown = _lathe("fedora", profile, hat_mat, hat, 48, hat_shape)
+    sol = crown.modifiers.new("thick", "SOLIDIFY")
+    sol.thickness = 0.008
+    sub = crown.modifiers.new("subd", "SUBSURF")
+    sub.levels = 1
+    sub.render_levels = 2
+    band = _lathe("hatband", [(0.163, 0.013), (0.162, 0.05)], band_mat, hat, 48,
+                  lambda th, r, z, i: (r * (1.0 + 0.06 * abs(math.cos(th))), z), cap_top=False)
+    bs = band.modifiers.new("thick", "SOLIDIFY")
+    bs.thickness = 0.006
+    _prim_box("bow", (0.02, 0.012, 0.03), (-0.03, 0.168, 0.032), band_mat, hat, (0, 0, 0), 0.004)
+    return hat
+
+
 # ------------------------------------------------------------------ the agent
 
 class Agent:
@@ -298,6 +336,7 @@ class Agent:
             [(0.04, 0.045), (0.042, 0.052), 0.02, (0.04, 0.045), (0.042, 0.052), 0.02],
             self.rig)
         self.neck = SkinPart("neck", m["skin"], ["chest_top", "head_base"], [(0, 1)], [0.058, 0.06], self.rig, 1)
+        self.parts = [self.coat, self.legs, self.shoes, self.gloves, self.neck]
 
     # ---------------------------------------------------------- head
     def _head(self, m, colors):
@@ -356,37 +395,7 @@ class Agent:
         _prim_box("bridge", (0.012, 0.03, 0.01), (0.145, 0, 0.088), m["frame"], head, (0, 0, 0), 0)
 
         # Fedora: curved snap brim, pinched crown with a centre dent.
-        hat = _empty("hat_rig", head)
-        hat.location = (-0.018, 0, 0.18)
-        hat.rotation_euler = (0, math.radians(-4), math.radians(4))
-        profile = [(0.245, -0.005), (0.235, 0.0), (0.19, 0.006), (0.162, 0.012), (0.158, 0.05),
-                   (0.15, 0.115), (0.135, 0.15), (0.1, 0.165), (0.05, 0.145), (0.0, 0.135)]
-
-        def hat_shape(th, r, z, i):
-            front = math.cos(th)
-            if i <= 2:                       # snap brim: down at the front, up at the back
-                z += -0.04 * max(0.0, front) ** 1.5 + 0.03 * max(0.0, -front) ** 1.5 * (1 if i == 0 else 0.6)
-            if i >= 5:                       # front pinches
-                pinch = max(0.0, front - 0.45) / 0.55
-                side = abs(math.sin(th))
-                r *= 1.0 - 0.16 * pinch * side
-                z -= 0.02 * pinch
-            if i >= 7:                       # long centre dent
-                z -= 0.015 * (1 - abs(math.sin(th)))
-            r *= 1.0 + 0.06 * abs(math.cos(th))   # oval, longer front-to-back
-            return r, z
-
-        crown = _lathe("fedora", profile, m["hat"], hat, 48, hat_shape)
-        sol = crown.modifiers.new("thick", "SOLIDIFY")
-        sol.thickness = 0.008
-        sub = crown.modifiers.new("subd", "SUBSURF")
-        sub.levels = 1
-        sub.render_levels = 2
-        band = _lathe("hatband", [(0.163, 0.013), (0.162, 0.05)], m["band"], hat, 48,
-                      lambda th, r, z, i: (r * (1.0 + 0.06 * abs(math.cos(th))), z), cap_top=False)
-        bs = band.modifiers.new("thick", "SOLIDIFY")
-        bs.thickness = 0.006
-        _prim_box("bow", (0.02, 0.012, 0.03), (-0.03, 0.168, 0.032), m["band"], hat, (0, 0, 0), 0.004)
+        fedora(head, m["hat"], m["band"], (-0.018, 0, 0.18))
 
     # ---------------------------------------------------------- tailoring
     def _tailoring(self, m):
@@ -454,15 +463,18 @@ class Agent:
         for s in ("l", "r"):
             sign = 1 if s == "l" else -1
             P["thumb_" + s] = (J["wrist_" + s] @ Matrix.Translation((0.04, -0.012 * sign, -0.05))).to_translation()
-        for part in (self.coat, self.legs, self.shoes, self.gloves, self.neck):
+        self.extra_points(J, P)
+        for part in self.parts:
             part.update(P)
-        self.attach["head"].matrix_basis = J["head"]
-        self.attach["chest"].matrix_basis = J["chest"]
-        self.attach["spine"].matrix_basis = J["spine"]
-        self.attach["pelvis"].matrix_basis = J["pelvis"]
-        self.attach["hand_r"].matrix_basis = J["hand_r"]
+        # Rigid parts ride on the joints they're attached to.
+        for joint, rig in self.attach.items():
+            rig.matrix_basis = J[joint]
         self._set_visible(self.cosh, show_cosh)
         bpy.context.view_layer.update()
+
+
+    def extra_points(self, J, P):
+        """Other characters add points of their own here."""
 
 
 def _pose_angles(anim, i, n):

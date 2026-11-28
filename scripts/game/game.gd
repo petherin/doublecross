@@ -149,8 +149,9 @@ var _last_tick := -1
 
 ## `ids` holds every human peer id in the match; the host (lowest id, 1)
 ## is Crimson. With a `bot_level`, `bot_count` computer rivals join in.
+## `skins`: peer id -> the character each player chose (default: the spy).
 func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes := 6, names := {},
-		bot_count := 1) -> void:
+		bot_count := 1, skins := {}) -> void:
 	my_id = p_my_id
 	# Match and referee dice come from the seed, so every match replays the same.
 	_rng.seed = hash(["game", seed_value])
@@ -190,6 +191,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 			style["name"] = chosen
 		if is_bot:
 			style["name"] += " (%s BOT)" % bot_personality(seed_value, id).to_upper()
+		style["skin"] = skins.get(id, "spy")
 		# The host simulates the bots' agents, like the player's own.
 		a.configure(world, start, id == my_id or (is_bot and multiplayer.is_server()), style)
 		add_child(a)
@@ -700,7 +702,7 @@ func do_vent(id: int, idx: int) -> void:
 	var dest: int = world.vents[idx]["link"]
 	a.enter_vent(idx)
 	if id == my_id:
-		var sheet := "res://assets/sprites/crawl_%s.png" % a.sheet_name
+		var sheet := a.crawl_sheet_path()
 		var dog_sheet: Texture2D = null
 		if dog.owner_id == my_id and ResourceLoader.exists("res://assets/sprites/crawl_dog.png"):
 			dog_sheet = load("res://assets/sprites/crawl_dog.png")

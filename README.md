@@ -150,6 +150,16 @@ you switch away from the app.
 
 ## Look and sound
 
+- **Disguises:** play as the classic spy, or as an **alien** in a space
+  suit, a **monster** squeezed into a trench coat and fedora (fooling
+  nobody), or a clanking **robot**. Pick one with ◀ ▶ under your photo on the
+  title screen (or tap the photo). Whoever you are, you're in your seat's
+  colour: the alien's suit, the monster's coat and hat band, and the robot's
+  paintwork change to match. Each sounds different too: the alien squeaks,
+  the monster rumbles. Bots stay spies.
+
+<p align="center"><img src="docs/disguises.png" alt="A spy, then aliens, monsters and robots in different team colours" width="90%"></p>
+
 - **Art from Blender:** the agents, furniture, floors and walls are 3D models
   built and rendered entirely by script, with normal maps, so the rooms' real
   2D lights (ceiling lamps, wall strips, screens, the exit's daylight,
@@ -350,10 +360,8 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 - **Doors and drawers that open:** animated doorways, and furniture doors that
   swing open when searched (a second Blender render of each piece).
-- **Extra skins:** play as something other than a spy in a trench coat: an
-  alien, a monster, a robot or a gorilla in a tuxedo. Each is a new Blender
-  model rendered through the same pipeline, with its own voice, picked
-  alongside your codename.
+- **More disguises:** a gorilla in a tuxedo, a ghost in a sheet, a cardboard
+  box with legs.
 - **Taunts:** a button to make your agent gloat, wave or shake a fist.
 - **Stats and achievements** kept on the device: wins, fastest escape, traps
   sprung, rivals taken out.
@@ -442,6 +450,8 @@ tests/
                         rejoin as the same agent, with its clock held, and nobody
                         may jump about)
   udp_proxy.py          a bad network to put between a joiner and the host
+  skins.gd              every disguise has its art; players appear as what they
+                        chose, in their colour; unknown choices fall back to the spy
   rejoin.gd             smooth movement despite lost and late updates; a dropped
                         player held, clock stopped, unhurtable; back as a new
                         connection; out if not back in time, or if they quit
@@ -480,7 +490,8 @@ python3.11 -m venv .blendenv
 .blendenv/bin/pip install bpy==4.2.0 pillow
 .blendenv/bin/python tools/blender/build_agents.py                 # all four agents
 .blendenv/bin/python tools/blender/build_agents.py --only amber    # just one
-.blendenv/bin/python tools/blender/build_crawl.py                  # duct-crawl sheets
+.blendenv/bin/python tools/blender/build_agents.py --only alien,monster,robot   # the disguises
+.blendenv/bin/python tools/blender/build_crawl.py                  # duct-crawl sheets (disguises: one per colour)
 .blendenv/bin/python tools/blender/build_dog.py                    # Nacho (sprites and duct sheet)
 .blendenv/bin/python tools/blender/build_furniture.py --only safe  # furniture
 .blendenv/bin/python tools/blender/build_rooms.py                  # floor and wall surfaces
@@ -495,6 +506,15 @@ swing, a two-way flinch, a dizzy sway after a trap, falling and lying flat,
 victory) with ink outlines from an orthographic camera at the game's isometric
 angle, plus a normal map for every frame, then `pack_sprites.py` trims and packs
 the frames into compact atlases. Add `--preview` for small, quick renders.
+
+The disguises (`tools/blender/skins.py`) share the spy's skeleton and poses,
+so they move just the same; only their bodies differ. The alien swings a ray
+gun, the monster a bone and the robot a spanner. Each is rendered once, with
+the parts that show whose it is (suit, coat, paintwork) in plain grey.
+Alongside each frame, a mask of those parts goes into a third atlas
+(`agent_<skin>_t.png`), and the game draws that layer over the agent tinted
+in the player's colour. Four colours of every disguise would have taken four
+times the rendering and download size.
 
 <p align="center"><img src="docs/agent-turnaround.png" alt="The crimson agent from eight directions, plus walk, search, swing, hurt and knocked-down poses" width="90%"></p>
 

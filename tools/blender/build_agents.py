@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Builds, poses and renders the four spy agents as isometric sprite sheets.
+"""Builds, poses and renders the four spy agents, and the other characters
+players can choose (skins.py: alien, monster, robot), as isometric sprite
+sheets.
 
 Everything is made from scratch in code with Blender's Python API (bpy):
 the model, materials, lighting, camera, poses and the final sprite sheets.
@@ -15,7 +17,11 @@ Run it with a Python that has the `bpy` module (Blender 4.2 as a module):
 Output (in assets/sprites/):
     agent_<name>.png                      colour sprite sheets (one per agent)
     agent_*_n.png                         matching normal maps
+    agent_<skin>_t.png                    a skin's player-colour parts (tinted
+                                          in the game in each player's colour)
     agents.json                           frame size, foot anchor, animations
+
+    .blendenv/bin/python tools/blender/build_agents.py --only alien,monster,robot
 
 Frames are numbered direction by direction (direction d faces the game's
 floor angle d * 45 degrees), animations in the order listed in ANIMS. They
@@ -36,6 +42,7 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent_model  # noqa: E402  (the detailed, skeleton-posed model)
+import skins  # noqa: E402  (the other characters)
 import pack_sprites  # noqa: E402  (trims and packs frames into small atlases)
 from bpy_extras.object_utils import world_to_camera_view
 
@@ -75,6 +82,8 @@ AGENTS = {
     "amber": {"coat": (0.55, 0.3, 0.02), "band": (1.0, 0.7, 0.12), "hat": (0.07, 0.04, 0.01)},
     "jade": {"coat": (0.02, 0.3, 0.12), "band": (0.25, 0.95, 0.5), "hat": (0.01, 0.05, 0.03)},
 }
+# The other characters: rendered once, their accent parts tinted in the game.
+AGENTS.update({name: {} for name in skins.SKINS})
 ONLY = next((a.split("=", 1)[1] if "=" in a else sys.argv[sys.argv.index(a) + 1]
              for a in sys.argv if a.startswith("--only")), "")
 
@@ -480,12 +489,55 @@ def render_normal(scene, path, nmat):
      scene.view_settings.view_transform) = saved
 
 
+def _emission(name, value):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    e = nt.nodes.new("ShaderNodeEmission")
+    e.inputs["Color"].default_value = (value, value, value, 1.0)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(e.outputs["Emission"], out.inputs["Surface"])
+    return m
+
+
+def render_mask(scene, path, white, black):
+    """Renders the current pose with the player-colour (accent) parts white
+    and everything else black (so it hides what's behind it)."""
+    saved = []
+    for ob in scene.objects:
+        if ob.type == "MESH" and ob.data.materials:
+            saved.append((ob, list(ob.data.materials)))
+            tinted = ob.data.materials[0].name.startswith(skins.ACCENT)
+            for i in range(len(ob.data.materials)):
+                ob.data.materials[i] = white if tinted else black
+    keep = (scene.cycles.samples, scene.cycles.use_denoising, scene.render.use_freestyle,
+            scene.view_settings.view_transform)
+    scene.cycles.samples = 4
+    scene.cycles.use_denoising = False
+    scene.render.use_freestyle = False
+    scene.view_settings.view_transform = "Raw"
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    (scene.cycles.samples, scene.cycles.use_denoising, scene.render.use_freestyle,
+     scene.view_settings.view_transform) = keep
+    for ob, mats in saved:
+        for i, m in enumerate(mats):
+            ob.data.materials[i] = m
+
+
+def make_agent(name, colors):
+    return skins.SKINS[name](colors) if name in skins.SKINS else agent_model.Agent(colors)
+
+
 def render_agent(name, colors, tmp):
     scene = reset_scene()
     add_lights()
     cam = add_camera()
-    agent = agent_model.Agent(colors)
+    agent = make_agent(name, colors)
     nmat = normal_material()
+    tinted = name in skins.SKINS
+    white, black = _emission("mask_white", 1.0), _emission("mask_black", 0.0)
     frames = []
     for d in range(DIRS_LIMIT or DIRECTIONS):
         agent.root.rotation_euler = Euler((0, 0, math.radians(-45 * d)))
@@ -498,7 +550,11 @@ def render_agent(name, colors, tmp):
                 bpy.ops.render.render(write_still=True)
                 npath = os.path.join(tmp, f"{name}_{d}_{anim}_{i}_n.png")
                 render_normal(scene, npath, nmat)
-                row.append((path, npath))
+                mpath = ""
+                if tinted:
+                    mpath = os.path.join(tmp, f"{name}_{d}_{anim}_{i}_m.png")
+                    render_mask(scene, mpath, white, black)
+                row.append((path, npath, mpath))
         frames.append(row)
         print(f"  {name}: direction {d + 1}/{DIRECTIONS}", flush=True)
     return frames, foot_anchor(scene, cam)
@@ -525,14 +581,20 @@ def main():
         for name, colors in wanted.items():
             print("Rendering", name, flush=True)
             frames, (ax, ay, ppm) = render_agent(name, colors, tmp)
-            from PIL import Image
+            from PIL import Image, ImageChops
             colours = [Image.open(f[0]).convert("RGBA") for row in frames for f in row]
             normals = []
+            tints = []
             for k, f in enumerate([f for row in frames for f in row]):
                 n = Image.open(f[1]).convert("RGBA")
                 n.putalpha(colours[k].getchannel("A"))
                 normals.append(n)
-            size = pack_sprites.write(name, colours, normals, meta)
+                if f[2]:
+                    # The player-colour parts: the frame's own pixels, where the mask is.
+                    t = colours[k].copy()
+                    t.putalpha(ImageChops.multiply(colours[k].getchannel("A"), Image.open(f[2]).convert("L")))
+                    tints.append(t)
+            size = pack_sprites.write(name, colours, normals, meta, tints or None)
             print("  packed into", size, flush=True)
             meta["anchor"] = [round(ax, 2), round(ay, 2)]
             meta["pixels_per_metre"] = round(ppm, 3)

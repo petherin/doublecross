@@ -16,6 +16,8 @@ var _hosted_bots := ["", 0]
 var _minutes := 6
 ## peer id -> chosen codename, gathered by the host before the match starts.
 var _names := {}
+## peer id -> chosen character ("spy", "alien"...), gathered the same way.
+var _skins := {}
 
 
 func _ready() -> void:
@@ -28,7 +30,7 @@ func _ready() -> void:
 	get_tree().set_quit_on_go_back(false)
 	Net.opponent_joined.connect(_on_opponent_joined)
 	Net.opponent_left.connect(_on_opponent_left)
-	Net.joined_host.connect(func(): hello.rpc_id(1, Settings.player_name, Net.version))
+	Net.joined_host.connect(func(): hello.rpc_id(1, Settings.player_name, Net.version, Settings.skin))
 	Net.session_ended.connect(_show_menu)
 	_show_menu("")
 	Sound.music(true)
@@ -71,6 +73,7 @@ func _leave() -> void:
 
 func _on_host_requested() -> void:
 	_names = {1: Settings.player_name}
+	_skins = {1: Settings.skin}
 	_update_lobby()
 
 
@@ -91,6 +94,7 @@ func _known(id: int) -> bool:
 
 func _on_opponent_left(id: int) -> void:
 	_names.erase(id)
+	_skins.erase(id)
 	_update_lobby()
 
 
@@ -116,13 +120,14 @@ func _start_match() -> void:
 func _start_hosted(seed_value: int) -> void:
 	var seats := Net.MAX_PLAYERS - _names.size()
 	var level := Settings.bot_level if Settings.host_bots and seats > 0 else ""
-	start_game.rpc(seed_value, Settings.clock_minutes, _names, level, seats if level != "" else 0)
+	start_game.rpc(seed_value, Settings.clock_minutes, _names, level, seats if level != "" else 0, _skins)
 
 
-## A joining player introduces themselves: codename and app version. Every
-## device must run the same version, or the host turns the joiner away.
+## A joining player introduces themselves: codename, app version and who
+## they're playing as. Every device must run the same version, or the host
+## turns the joiner away.
 @rpc("any_peer", "call_remote", "reliable")
-func hello(player_name: String, their_version: String) -> void:
+func hello(player_name: String, their_version: String, skin := "spy") -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -137,6 +142,7 @@ func hello(player_name: String, their_version: String) -> void:
 		Net.kick(id)
 		return
 	_names[id] = player_name.strip_edges().left(14)
+	_skins[id] = skin
 	_update_lobby()
 
 
@@ -156,10 +162,11 @@ func lobby(names: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func start_game(seed_value: int, minutes := 6, names := {}, bot_level := "", bot_count := 0) -> void:
+func start_game(seed_value: int, minutes := 6, names := {}, bot_level := "", bot_count := 0, skins := {}) -> void:
 	Net.in_game = true
 	_minutes = minutes
 	_names = names
+	_skins = skins
 	_hosted_bots = [bot_level, bot_count]
 	_offline_mode = ""
 	_begin(seed_value, names.keys())
@@ -170,6 +177,7 @@ func start_game(seed_value: int, minutes := 6, names := {}, bot_level := "", bot
 func _start_offline(mode: String) -> void:
 	_offline_mode = mode
 	_names = {multiplayer.get_unique_id(): Settings.player_name}
+	_skins = {multiplayer.get_unique_id(): Settings.skin}
 	_minutes = Settings.clock_minutes
 	_begin(randi(), [multiplayer.get_unique_id()])
 
@@ -181,11 +189,14 @@ func _rematch() -> void:
 		# Only agents still connected play again (a player who dropped out
 		# and rejoined is a new peer now).
 		var still := {}
+		var skins := {}
 		for peer in _game.player_of_peer:
 			var pid: int = _game.player_of_peer[peer]
 			if _names.has(pid) and (peer == 1 or multiplayer.get_peers().has(peer)):
 				still[peer] = _names[pid]
+				skins[peer] = _skins.get(pid, "spy")
 		_names = still
+		_skins = skins
 		if _names.size() >= 2:
 			_start_hosted(randi())
 		else:
@@ -210,7 +221,7 @@ func _begin(seed_value: int, ids: Array) -> void:
 	if _offline_mode == "":
 		bot_level = _hosted_bots[0]
 		bot_count = _hosted_bots[1]
-	_game.setup(seed_value, multiplayer.get_unique_id(), ids, bot_level, _minutes, _names, bot_count)
+	_game.setup(seed_value, multiplayer.get_unique_id(), ids, bot_level, _minutes, _names, bot_count, _skins)
 	Sound.music(true)
 	Sound.music_tempo(1.0)
 	_game.leave_requested.connect(_leave)

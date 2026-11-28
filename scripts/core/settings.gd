@@ -23,6 +23,8 @@ var last_ip := ""
 var tips_seen := {}
 ## Codename shown on your agent (blank = AGENT CRIMSON / COBALT).
 var player_name := ""
+## Who you play as: "spy", "alien", "monster" or "robot".
+var skin := "spy"
 
 
 func _ready() -> void:
@@ -40,6 +42,7 @@ func _ready() -> void:
 		last_ip = cfg.get_value("net", "last_ip", last_ip)
 		tips_seen = cfg.get_value("game", "tips_seen", tips_seen)
 		player_name = cfg.get_value("game", "player_name", player_name)
+		skin = cfg.get_value("game", "skin", skin)
 	changed.emit()
 
 
@@ -57,6 +60,7 @@ func save() -> void:
 	cfg.set_value("net", "last_ip", last_ip)
 	cfg.set_value("game", "tips_seen", tips_seen)
 	cfg.set_value("game", "player_name", player_name)
+	cfg.set_value("game", "skin", skin)
 	cfg.save(PATH)
 	changed.emit()
 
