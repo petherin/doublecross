@@ -3,23 +3,25 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cl3ork2n6vo31"
-path="res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.ctex"
+path.s3tc="res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.s3tc.ctex"
+path.etc2="res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/sprites/agent_amber_n.png"
-dest_files=["res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.ctex"]
+dest_files=["res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.s3tc.ctex", "res://.godot/imported/agent_amber_n.png-d741af68395e554d38928015ebdadb7c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=false
 mipmaps/limit=-1

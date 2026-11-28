@@ -52,6 +52,9 @@ var flying: Array = []
 var base_position := Vector2.ZERO
 ## Trap explosions, hits, vent dust and their comic-book words.
 var effects := RoomEffects.new()
+## Whether the agent being watched carries the KEYCARD (the secure room's
+## bars show green for them, red otherwise).
+var has_keycard := false
 
 var _t := 0.0
 var _paper_t := 0.0
@@ -201,6 +204,7 @@ func _draw() -> void:
 			_draw_flying_bomb(b)
 	_draw_front_ledges(area)
 	_draw_my_tripwires()
+	_draw_security_doors()
 	if dog:
 		dog.paint_marks(self, my_id, HEIGHTS)
 	for e in effects.in_room(room):
@@ -451,6 +455,39 @@ func _draw_trap_marker(f: Dictionary, kind: String) -> void:
 	draw_circle(p, 11.0, Color(0, 0, 0, 0.5))
 	draw_arc(p, 11.0, 0, TAU, 20, Color(highlight_color, 0.8), 2.0, true)
 	Icons.draw(self, kind, p, 16.0, true)
+
+
+## Laser bars across the secure room's doorways (from both sides): red
+## while they're locked to you, green when your KEYCARD opens them (or
+## from inside, where you can always leave).
+func _draw_security_doors() -> void:
+	if world.secure_room.x < 0:
+		return
+	var area := World.ROOM
+	var c := area.get_center()
+	var dh := World.DOOR_HALF
+	for dir in World.DIR_VEC:
+		var leads_in := world.locked(room, dir)
+		var leads_out := room == world.secure_room and world.has_door(room, dir)
+		if not leads_in and not leads_out:
+			continue
+		var open := leads_out or has_keycard
+		var col := Color("5dff8a") if open else Color("ff3b3b")
+		var v := Vector2(World.DIR_VEC[dir])
+		var mid := c + v * area.size / 2.0
+		var side := Vector2(-v.y, v.x)
+		# Back walls have tall doorways; the front ones are cut away low.
+		var top := DOOR_TOP - 6.0 if dir in [World.Dir.UP, World.Dir.LEFT] else 40.0
+		var flick := 0.55 + 0.25 * sin(_t * 9.0 + dir)
+		for k in 7:
+			var p := mid + side * (-dh + 10.0 + k * (dh * 2.0 - 20.0) / 6.0)
+			draw_line(World.iso(p, 2.0), World.iso(p, top), Color(col, (0.35 if open else 0.75) * flick), 2.5, true)
+		for z in [top * 0.35, top * 0.7]:
+			draw_line(World.iso(mid - side * dh, z), World.iso(mid + side * dh, z), Color(col, 0.3 * flick), 1.5, true)
+		# A keypad by the door, its light showing whether you'll get in.
+		var pad := World.iso(mid + side * (dh + 16.0) - v * 4.0, 52.0)
+		draw_rect(Rect2(pad - Vector2(7, 10), Vector2(14, 20)), Color("1b1f27"))
+		draw_circle(pad + Vector2(0, -4), 3.0, col)
 
 
 func _draw_my_tripwires() -> void:

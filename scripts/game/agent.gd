@@ -4,6 +4,8 @@ extends Node2D
 
 ## Emitted when the agent gloats (see shout()).
 signal taunted
+## Walked into a door that's locked to you (the secure room, no KEYCARD).
+signal door_locked
 ## Host: this agent's player wants to use a gadget (see request_gadget()).
 signal gadget_requested(gadget: String)
 signal room_changed(room: Vector2i)
@@ -56,9 +58,10 @@ const TAUNTS := [
 ]
 ## Who you can be: the spy, or one of the other characters (their sprite
 ## sheets have a second layer, tinted in the player's colour).
-const SKINS := ["spy", "alien", "monster", "robot"]
+const SKINS := ["spy", "alien", "monster", "robot", "gorilla", "ghost", "box"]
 ## How each character's grunts and cries are pitched (times the seat's voice).
-const SKIN_VOICE := {"spy": 1.0, "alien": 1.35, "monster": 0.72, "robot": 0.88}
+const SKIN_VOICE := {"spy": 1.0, "alien": 1.35, "monster": 0.72, "robot": 0.88, "gorilla": 0.62, "ghost": 1.2,
+		"box": 1.08}
 static var _meta := {}
 static var _sheets := {}
 static var _tints := {}
@@ -108,6 +111,8 @@ var away := false
 ## Remote agents: when (net_clock) the last update arrived from their device.
 var heard_at := -1.0
 var has_case := false
+## Carrying the real KEYCARD (it opens the secure room's doors).
+var has_keycard := false
 ## True while rummaging through furniture (sent to the other tablet too).
 var searching := false
 var search_progress := 0.0
@@ -367,7 +372,12 @@ func _resolve_walls(p: Vector2) -> Vector2:
 		if (p[ax] - (wall - out * RADIUS)) * out <= 0.0:
 			continue
 		var kind := world.opening(room, dir)
-		if kind != 0 and absf(position[other] - c[other]) <= gap:
+		var in_doorway := absf(position[other] - c[other]) <= gap
+		if kind == 1 and not has_keycard and world.locked(room, dir):
+			kind = 0   # the secure room: no KEYCARD, no entry
+			if in_doorway:
+				door_locked.emit()
+		if kind != 0 and in_doorway:
 			p[other] = clampf(p[other], c[other] - gap, c[other] + gap)
 			if (p[ax] - wall) * out > through:
 				if kind == 1:
@@ -582,6 +592,12 @@ func tint_sheet() -> Texture2D:
 	return _tints[sheet_name]
 
 
+## Where atlas rect `r` is in the player-colour layer (which is smaller).
+static func tint_region(r: Rect2) -> Rect2:
+	var k: float = _load_meta().get("tint_scale", 1.0)
+	return Rect2(r.position * k, r.size * k)
+
+
 ## The side-on crawling strip for the air-duct cut-away.
 func crawl_sheet_path() -> String:
 	var path := "res://assets/sprites/crawl_%s_%s.png" % [skin, team]
@@ -696,7 +712,7 @@ func _paint_sprite(ci: CanvasItem) -> void:
 	var tint_tex := tint_sheet()
 	if tint_tex != null:
 		# The character's player-colour parts (suit, coat, paintwork).
-		ci.draw_texture_rect_region(tint_tex, Rect2(-anchor + offset, region.size), region, tint * accent)
+		ci.draw_texture_rect_region(tint_tex, Rect2(-anchor + offset, region.size), tint_region(region), tint * accent)
 	if xray:
 		_paint_skeleton(ci)
 	if has_case and not searching and attack_anim <= 0.0 and not ko:

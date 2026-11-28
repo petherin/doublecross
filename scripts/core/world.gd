@@ -79,6 +79,8 @@ const ACTIVE_GADGETS := [SMOKE, BUG]
 ## A fake piece of intel. Whoever finds it thinks it's one they're missing,
 ## until they try to leave with it. In someone's hands it's "DECOY:<intel>".
 const DECOY := "DECOY"
+## The intel that opens the secure room's doors.
+const KEYCARD := "KEYCARD"
 ## Traps that hide in furniture (the tripwire goes across a doorway instead).
 const FURNITURE_TRAPS := ["BOMB", "SPRING", "SHOCK", "GLUE"]
 
@@ -99,12 +101,16 @@ var kennel := [Vector2i(-1, -1), -1]
 ## Air-vent shortcuts: { room, dir (UP/LEFT wall), along (x or y on that
 ## wall), front (floor point to stand at), link (index of the partner vent) }.
 var vents: Array = []
+## The secure room: its doors only let in an agent carrying the KEYCARD
+## (anyone may leave, and vents still lead in). (-1, -1) if there isn't one.
+var secure_room := Vector2i(-1, -1)
 ## Vector2i -> { "name": String, "tint": Color, "furniture": Array[Dictionary] }
 var rooms := {}
 
 
-## `cases`: how many briefcases to hide (-1: one fewer than the agents).
-func _init(seed_in: int, player_count := 2, cases := -1) -> void:
+## `cases`: how many briefcases to hide (-1: one fewer than the agents);
+## `secure`: whether one room is locked (see secure_room).
+func _init(seed_in: int, player_count := 2, cases := -1, secure := true) -> void:
 	seed_value = seed_in
 	players = clampi(player_count, 2, MAX_PLAYERS)
 	briefcases = players - 1 if cases < 0 else clampi(cases, 1, players - 1)
@@ -139,6 +145,8 @@ func _init(seed_in: int, player_count := 2, cases := -1) -> void:
 	_place_kennel(rng)
 	_hide_items(rng)
 	_place_vents(rng)
+	if secure:
+		_secure_a_room()
 
 
 ## Where each agent starts: opposite corners first, then the other two.
@@ -154,6 +162,60 @@ func has_door(room: Vector2i, dir: int) -> bool:
 
 func is_exit(room: Vector2i, dir: int) -> bool:
 	return room == exit_room and dir == exit_dir
+
+
+## Whether the door from `room` in direction `dir` leads into the secure
+## room (and so needs the KEYCARD).
+func locked(room: Vector2i, dir: int) -> bool:
+	return secure_room.x >= 0 and room != secure_room and room + DIR_VEC[dir] == secure_room
+
+
+## Picks the secure room (with its own dice, so the rest of the base is the
+## same either way): not a start room, the exit or Nacho's, and holding a
+## piece of intel, which is never the KEYCARD that opens it.
+func _secure_a_room() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["secure", seed_value])
+	var starts := start_rooms()
+	var options := []
+	for r in rooms:
+		if not r in starts and r != exit_room and r != kennel[0]:
+			options.append(r)
+	options.sort()
+	if options.is_empty():
+		return
+	secure_room = options[rng.randi_range(0, options.size() - 1)]
+	var inside := hidden.keys().filter(func(k): return _room_of_key(k) == secure_room)
+	var outside := hidden.keys().filter(func(k): return _room_of_key(k) != secure_room)
+	outside.sort()
+	# The KEYCARD goes outside, swapped for something that isn't intel.
+	for k in inside:
+		if hidden[k] == KEYCARD:
+			for o in outside:
+				if not hidden[o] in INTEL:
+					hidden[k] = hidden[o]
+					hidden[o] = KEYCARD
+					break
+	# And something worth the trouble goes in.
+	if not inside.any(func(k): return hidden[k] in INTEL):
+		var prize := ""
+		for o in outside:
+			if hidden[o] in INTEL and hidden[o] != KEYCARD:
+				prize = o
+				break
+		var spot: String = inside[0] if not inside.is_empty() else furniture_key(secure_room, 0)
+		if prize != "":
+			var was = hidden.get(spot)
+			hidden[spot] = hidden[prize]
+			if was == null:
+				hidden.erase(prize)
+			else:
+				hidden[prize] = was
+
+
+static func _room_of_key(key: String) -> Vector2i:
+	var p := key.split(",")
+	return Vector2i(int(p[0]), int(p[1]))
 
 
 ## 0 = solid wall, 1 = door to another room, 2 = the exit.

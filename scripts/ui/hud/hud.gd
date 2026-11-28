@@ -546,7 +546,13 @@ func show_duct(crawl_sheet: Texture2D, seconds: float, dog_sheet: Texture2D = nu
 func _fit_room_label() -> void:
 	var L := _area()
 	var space := maxf(0.0, L.x - 650 - (442 if _pause_button.visible else 340))
-	var w := Style.stencil().get_string_size(_room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 40
+	# A long name is set smaller, rather than spilling over the tool belt.
+	var fs := 26
+	var w := Style.stencil().get_string_size(_room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 40
+	while w > space and fs > 16:
+		fs -= 1
+		w = Style.stencil().get_string_size(_room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 40
+	_room_label.add_theme_font_size_override("font_size", fs)
 	_room_label.size = Vector2(minf(space, w), 42)
 	_room_label.position = Vector2(650 + (space - _room_label.size.x) / 2.0, 9)
 	_room_label.visible = space > 160
@@ -659,6 +665,10 @@ func _draw_minimap() -> void:
 			if not here and Vector2i(x, y) == world.exit_room and exit_known:
 				col = Color("5dff8a", 0.55)
 			_minimap.draw_colored_polygon(pts, col)
+			if Vector2i(x, y) == world.secure_room:
+				# The secure room: a red padlock until you've got in.
+				_minimap.draw_rect(Rect2(c - Vector2(2.5, 1.5), Vector2(5, 4)), Color("ff3b3b"))
+				_minimap.draw_arc(c - Vector2(0, 1.5), 1.8, PI, TAU, 8, Color("ff3b3b"), 1.0)
 			if Vector2i(x, y) == bug_room:
 				# Your bug: a green outline, and a dot for each agent it hears.
 				var ring := pts.duplicate()

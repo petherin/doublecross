@@ -139,11 +139,19 @@ Medium and hard bots walk round turds; easy bots blunder straight into them.
 
 <p align="center"><img src="docs/nacho.png" alt="Nacho, a scruffy ginger dog with long ears and a red collar, standing, trotting, sitting, sniffing, barking, growling and biting" width="80%"></p>
 
+**The secure room.** One room in every base has red laser bars across its
+doorways and a padlock on the map. Its doors only let you in while you carry
+the real **KEYCARD** (they turn green for you); without it you bump into the
+bars. There's always a piece of intel inside, and never the KEYCARD itself,
+which can't get stuck in there. Anyone inside can walk out, and an air vent
+into it is a way round the lock. Bots keep out until they have the keycard.
+
 **Mission rules.** Whoever hosts (or plays the bots) sets the rules under
 **SETTINGS → MISSION RULES**: the clock, how many **traps each** agent may have
 set at once (1, 3 or 5), **briefcases** (the usual one fewer than agents, or
-just one for everybody to fight over), and whether the **exit** is on the map
-from the start or **hidden** until someone walks into its room.
+just one for everybody to fight over), whether the **exit** is on the map
+from the start or **hidden** until someone walks into its room, and whether
+there's a **secure room**.
 
 **Taunts.** Press **TAUNT** (<kbd>T</kbd>) to gloat. Your agent does a little
 jig, a speech bubble pops up ("Ha! Too slow!", "Catch me if you can!"…) and
@@ -169,7 +177,14 @@ item until they find a briefcase, remember what they've searched and set traps
 of their own. **EASY** bots are slow, forgetful, ignore the air vents and now
 and then walk into their own traps; **MEDIUM** ones learn the vents as they go;
 **HARD** ones know every vent from the start and are quickest to pick a fight
-with anyone carrying intel. **SOLO TRAINING** lets you explore alone.
+with anyone carrying intel.
+
+**SOLO TRAINING** is a guided first mission on a small, fixed base. A card at
+the top of the screen tells you what to do next, and moves on once you've done
+it: walk to the glowing furniture, search it, set a trap, take out a training
+dummy, gloat, find the rest of the intel next door, get into the secure room
+with the KEYCARD, and walk out of the exit. It doesn't count towards your
+record, and the title screen suggests it until you've done it once.
 
 Each bot also has a personality, shown on its name tag: a **TRAPPER** rigs
 far more furniture and strings tripwires across doorways; a **BRAWLER** picks
@@ -186,13 +201,17 @@ you switch away from the app.
 
 - **Disguises:** play as the classic spy, or as an **alien** in a space
   suit, a **monster** squeezed into a trench coat and fedora (fooling
-  nobody), or a clanking **robot**. Pick one with ◀ ▶ under your photo on the
-  title screen (or tap the photo). Whoever you are, you're in your seat's
-  colour: the alien's suit, the monster's coat and hat band, and the robot's
-  paintwork change to match. Each sounds different too: the alien squeaks,
-  the monster rumbles. Bots stay spies.
+  nobody), a clanking **robot**, a **gorilla** in a tuxedo (armed with a
+  banana), a **ghost** in a sheet (with a ball and chain) or a **cardboard
+  box** with legs and a pair of eyes peering out (swatting with a rolled-up
+  newspaper). Pick one with ◀ ▶ under your photo on the title screen (or tap
+  the photo). Whoever you are, you're in your seat's colour: the alien's
+  suit, the monster's coat and hat band, the robot's paintwork, the gorilla's
+  bow tie and cummerbund, the ghost's whole sheet and the box's parcel tape
+  and label change to match. Each sounds different too: the alien squeaks,
+  the monster rumbles and the gorilla booms. Bots stay spies.
 
-<p align="center"><img src="docs/disguises.png" alt="A spy, then aliens, monsters and robots in different team colours" width="90%"></p>
+<p align="center"><img src="docs/disguises.png" alt="A spy, then aliens, monsters, robots, gorillas, ghosts and boxes in different team colours" width="90%"></p>
 
 - **Art from Blender:** the agents, furniture, floors and walls are 3D models
   built and rendered entirely by script, with normal maps, so the rooms' real
@@ -381,7 +400,8 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 1. **Survive the host dropping out.** A joiner whose Wi-Fi drops can get back
    in, but if the host's device leaves or sleeps for long, the match ends for
    everyone. Hand refereeing to another device instead.
-2. **Locked rooms:** some doors need the KEYCARD, making it worth grabbing early.
+2. **More locks:** a second secure room in the bigger bases, opened by a
+   different card.
 3. **Team mode:** two against two, sharing a briefcase and escaping together.
 4. **Play over the internet**, not just the same Wi-Fi, through a small relay
    server or a join code.
@@ -397,8 +417,7 @@ Suggestions, roughly in the order they'd pay off. Nothing here is promised.
 
 - **Doors and drawers that open:** animated doorways, and furniture doors that
   swing open when searched (a second Blender render of each piece).
-- **More disguises:** a gorilla in a tuxedo, a ghost in a sheet, a cardboard
-  box with legs.
+- **More disguises:** a pirate, a penguin, a knight in armour.
 - **More taunts:** a wave, a shrug or a shaken fist, picked from a wheel.
 - **A guided first mission** with the bot, instead of tips alone.
 
@@ -484,6 +503,9 @@ tests/
                         may jump about)
   udp_proxy.py          a bad network to put between a joiner and the host
   rules.gd              the host's rules: traps each, one briefcase, hidden exit
+  locked.gd             the secure room: shut without the KEYCARD, open with it,
+                        the keycard never locked in, bots keep out, rule turns it off
+  training.gd           SOLO TRAINING: each step moves on once it's done
   gadgets.gd            glue slows you, smoke hides you, a bug watches a room,
                         decoy intel is exposed at the exit
   record.gd             taunts; your record and commendations, filed at the end
@@ -549,7 +571,7 @@ so they move just the same; only their bodies differ. The alien swings a ray
 gun, the monster a bone and the robot a spanner. Each is rendered once, with
 the parts that show whose it is (suit, coat, paintwork) in plain grey.
 Alongside each frame, a mask of those parts goes into a third atlas
-(`agent_<skin>_t.png`), and the game draws that layer over the agent tinted
+(`agent_<skin>_t.png`, at half size, like the normal maps), and the game draws that layer over the agent tinted
 in the player's colour. Four colours of every disguise would have taken four
 times the rendering and download size.
 

@@ -4,11 +4,12 @@ extends Node
 
 const Menu = preload("res://scripts/ui/menu.gd")
 const Game = preload("res://scripts/game/game.gd")
+const Tutorial = preload("res://scripts/game/tutorial.gd")
 
 var _menu: Menu
 var _game: Game
 ## One-player modes are run entirely on this device.
-var _offline_mode := ""   # "", "practice" or "bot"
+var _offline_mode := ""   # "", "training" (the guided first mission) or "bot"
 var _bot_level := "medium"
 var _bot_count := 1
 ## Bots the host put in a networked match: [level, how many].
@@ -55,7 +56,7 @@ func _show_menu(msg: String) -> void:
 		_game = null
 	if _menu == null:
 		_menu = Menu.new()
-		_menu.practice_requested.connect(func(): _start_offline("practice"))
+		_menu.practice_requested.connect(func(): _start_offline("training"))
 		_menu.bot_requested.connect(func(level, count):
 			_bot_level = level
 			_bot_count = count
@@ -63,6 +64,8 @@ func _show_menu(msg: String) -> void:
 		_menu.host_requested.connect(_on_host_requested)
 		_menu.start_requested.connect(_start_match)
 		add_child(_menu)
+	if msg == "" and not Settings.trained:
+		msg = "New here? SOLO TRAINING walks you through your first mission."
 	_menu.set_status(msg)
 
 
@@ -224,6 +227,11 @@ func _begin(seed_value: int, ids: Array) -> void:
 	add_child(_game)
 	var bot_level := _bot_level if _offline_mode == "bot" else ""
 	var bot_count := _bot_count
+	if _offline_mode == "training":
+		# The same base every time, and a training dummy.
+		seed_value = Tutorial.SEED
+		bot_level = "easy"
+		bot_count = 1
 	if _offline_mode == "":
 		bot_level = _hosted_bots[0]
 		bot_count = _hosted_bots[1]
@@ -233,3 +241,5 @@ func _begin(seed_value: int, ids: Array) -> void:
 	Sound.music_tempo(1.0)
 	_game.leave_requested.connect(_leave)
 	_game.rematch_requested.connect(_rematch)
+	if _offline_mode == "training":
+		_game.add_child(Tutorial.new(_game))

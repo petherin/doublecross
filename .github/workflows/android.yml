@@ -79,6 +79,12 @@ jobs:
       - name: Taunts and the case record (stats, commendations)
         run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/record.gd
 
+      - name: The secure room (locked without the KEYCARD)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/locked.gd
+
+      - name: Solo training (the guided first mission)
+        run: timeout 120 ~/godot/godot --headless --fixed-fps 60 -s res://tests/training.gd
+
       - name: Network match (host and joiner, bots in the empty seats)
         run: |
           ~/godot/godot --headless -s res://tests/net_match.gd -- --role=host > host.log 2>&1 &

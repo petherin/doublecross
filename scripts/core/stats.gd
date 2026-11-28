@@ -7,6 +7,8 @@ extends RefCounted
 ## any commendations newly earned.
 
 const PATH := "user://record.cfg"
+## Every character there is to play as (Agent.SKINS).
+const SKINS := ["spy", "alien", "monster", "robot", "gorilla", "ghost", "box"]
 
 ## Totals kept: key -> how it's shown on the case record.
 const TOTALS := [
@@ -39,7 +41,7 @@ const COMMENDATIONS := {
 	"veteran": ["OLD HAND", "Play 25 missions."],
 	"lip": ["SMACK TALK", "Taunt 50 times in all."],
 	"hard": ["TOP OF THE CLASS", "Beat the hard bots."],
-	"disguise": ["MASTER OF DISGUISE", "Win as every character: spy, alien, monster and robot."],
+	"disguise": ["MASTER OF DISGUISE", "Win as every one of the seven characters."],
 }
 
 
@@ -75,7 +77,7 @@ static func earned(id: String, t: Dictionary, m: Dictionary) -> bool:
 		"hard":
 			return m.get("won", false) and m.get("bots", "") == "hard"
 		"disguise":
-			return ["spy", "alien", "monster", "robot"].all(func(s): return t.get("won_as_" + s, 0) > 0)
+			return SKINS.all(func(s): return t.get("won_as_" + s, 0) > 0)
 	return false
 
 

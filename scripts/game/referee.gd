@@ -85,6 +85,11 @@ func handle_search(pid: int, room: Vector2i, idx: int) -> void:
 			game.contents[key] = found
 		else:
 			inv["case"] = true
+	elif found != "" and room == game.world.secure_room and not inv["case"] and inv["items"] == [World.KEYCARD]:
+		# Hands full, but the KEYCARD mustn't be left in the room it opens.
+		game.contents[key] = found
+		left = "KEEP_CARD"
+		found = ""
 	elif found != "":
 		if not inv["case"] and inv["items"].size() >= 1:
 			# Hands full, no briefcase: swap what you're holding for what you found.
@@ -504,6 +509,8 @@ func _hide_somewhere(item: String, room: Vector2i) -> void:
 			var k := World.furniture_key(r, i)
 			if game.contents.has(k) or game.traps.has(k) or game.world.is_kennel(r, i):
 				continue
+			if item == World.KEYCARD and r == game.world.secure_room:
+				continue   # (never locked in the room it opens)
 			anywhere.append(k)
 			if r == room:
 				here.append(k)

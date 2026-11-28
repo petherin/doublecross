@@ -405,7 +405,7 @@ func _photo(ci: CanvasItem, r: Rect2, who: String) -> void:
 			var dest := Rect2(r.position + (vis.position - crop.position) * k, vis.size * k)
 			ci.draw_texture_rect_region(tex, dest, vis)
 			if _photos[who][3] != null:
-				ci.draw_texture_rect_region(_photos[who][3], dest, vis, CRIMSON)
+				ci.draw_texture_rect_region(_photos[who][3], dest, Agent.tint_region(vis), CRIMSON)
 	ci.draw_rect(r, Color(1.0, 0.9, 0.7, 0.08))
 
 
@@ -579,6 +579,8 @@ func _show_settings() -> void:
 			Settings.rule_cases, func(v): Settings.rule_cases = v))
 	box.add_child(_choice_row("The exit", [["ON THE MAP", "shown"], ["HIDDEN", "hidden"]],
 			Settings.rule_exit, func(v): Settings.rule_exit = v))
+	box.add_child(_choice_row("Secure room", [["LOCKED", "on"], ["NONE", "off"]],
+			Settings.rule_locks, func(v): Settings.rule_locks = v))
 	var note := _label("Used when you host or play the bots. Joiners get the host's rules.", Style.typewriter(), 18)
 	note.add_theme_color_override("font_color", Color(Style.INK, 0.6))
 	box.add_child(note)

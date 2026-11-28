@@ -23,6 +23,7 @@ OUT_DIR = os.path.join(ROOT, "assets", "sprites")
 ALIGN = 4
 PAD = 4
 NORMAL_SCALE = 2   # normal maps are 1/NORMAL_SCALE size
+TINT_SCALE = 2     # and so are the player-colour layers (agents.json "tint_scale")
 
 
 def _up(v, a=ALIGN):
@@ -63,14 +64,15 @@ def pack(colours, normals, tints=None):
     height = _up(y + shelf_h, 64)
     atlas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     natlas = Image.new("RGBA", (width // NORMAL_SCALE, height // NORMAL_SCALE), (128, 128, 255, 0))
-    tatlas = Image.new("RGBA", (width, height), (0, 0, 0, 0)) if tints else None
+    tatlas = Image.new("RGBA", (width // TINT_SCALE, height // TINT_SCALE), (0, 0, 0, 0)) if tints else None
     for i, r in enumerate(rects):
         t = trims[i]
         atlas.paste(colours[i].crop(t), (r[0], r[1]))
         n = normals[i].crop(t).resize((r[2] // NORMAL_SCALE, r[3] // NORMAL_SCALE), Image.LANCZOS)
         natlas.paste(n, (r[0] // NORMAL_SCALE, r[1] // NORMAL_SCALE))
         if tints:
-            tatlas.paste(tints[i].crop(t), (r[0], r[1]))
+            tt = tints[i].crop(t).resize((r[2] // TINT_SCALE, r[3] // TINT_SCALE), Image.LANCZOS)
+            tatlas.paste(tt, (r[0] // TINT_SCALE, r[1] // TINT_SCALE))
     return atlas, natlas, rects, tatlas
 
 
@@ -91,6 +93,7 @@ def write(name, colours, normals, meta, tints=None):
         tatlas = slim_tint(tatlas)
         tatlas.save(os.path.join(OUT_DIR, f"agent_{name}_t.png"), optimize=True)
         meta.setdefault("tints", {})[name] = f"res://assets/sprites/agent_{name}_t.png"
+        meta["tint_scale"] = 1.0 / TINT_SCALE
     meta.setdefault("rects", {})[name] = rects
     meta["packed"] = True
     meta["sheets"][name] = f"res://assets/sprites/agent_{name}.png"

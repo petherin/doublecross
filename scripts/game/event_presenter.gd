@@ -12,6 +12,8 @@ var game: Node
 var timeline: Array = []
 ## What this device's player has done this match, for their record (Stats).
 var tally := {}
+## Training: nothing goes on the record.
+var skip_record := false
 
 
 func _init(p_game: Node) -> void:
@@ -34,6 +36,8 @@ func count(what: String, n := 1) -> void:
 ## The match is over: adds it to the player's record and returns the
 ## commendations earned for the first time.
 func file_record(winner: int, reason: String) -> Array:
+	if skip_record:
+		return []
 	var m: Dictionary = tally.duplicate()
 	m["won"] = winner == game.my_id
 	m["escaped"] = winner == game.my_id and reason == "escape"
@@ -280,7 +284,10 @@ func present(e: Dictionary) -> void:
 			var msg := ""
 			if e["disarmed"] != "":
 				msg = "Defused a %s with your %s!  " % [World.TRAP_NAMES[e["disarmed"]], World.TRAPS[e["disarmed"]]]
-			if found == "":
+			if e["left"] == "KEEP_CARD":
+				game.hud.toast("There's something here, but your hands are full,\nand you can't leave the KEYCARD in "
+						+ "here! Find a briefcase.", warn, 4.0)
+			elif found == "":
 				game.hud.toast(msg + "Nothing here.", col if msg != "" else Color(1, 1, 1, 0.8), 2.0 if msg != "" else 1.2)
 			elif found == World.SMOKE:
 				game.hud.toast(msg + "Found a SMOKE BOMB! Use it to vanish from sight for a few seconds.", col, 3.5)
