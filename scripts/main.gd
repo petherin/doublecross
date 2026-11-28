@@ -18,6 +18,8 @@ var _minutes := 6
 var _names := {}
 ## peer id -> chosen character ("spy", "alien"...), gathered the same way.
 var _skins := {}
+## The match rules (the host's, or this device's for one-player games).
+var _rules := {}
 
 
 func _ready() -> void:
@@ -120,7 +122,8 @@ func _start_match() -> void:
 func _start_hosted(seed_value: int) -> void:
 	var seats := Net.MAX_PLAYERS - _names.size()
 	var level := Settings.bot_level if Settings.host_bots and seats > 0 else ""
-	start_game.rpc(seed_value, Settings.clock_minutes, _names, level, seats if level != "" else 0, _skins)
+	start_game.rpc(seed_value, Settings.clock_minutes, _names, level, seats if level != "" else 0, _skins,
+			Settings.match_rules())
 
 
 ## A joining player introduces themselves: codename, app version and who
@@ -162,9 +165,11 @@ func lobby(names: Dictionary) -> void:
 
 
 @rpc("authority", "call_local", "reliable")
-func start_game(seed_value: int, minutes := 6, names := {}, bot_level := "", bot_count := 0, skins := {}) -> void:
+func start_game(seed_value: int, minutes := 6, names := {}, bot_level := "", bot_count := 0, skins := {},
+		rules := {}) -> void:
 	Net.in_game = true
 	_minutes = minutes
+	_rules = rules
 	_names = names
 	_skins = skins
 	_hosted_bots = [bot_level, bot_count]
@@ -179,6 +184,7 @@ func _start_offline(mode: String) -> void:
 	_names = {multiplayer.get_unique_id(): Settings.player_name}
 	_skins = {multiplayer.get_unique_id(): Settings.skin}
 	_minutes = Settings.clock_minutes
+	_rules = Settings.match_rules()
 	_begin(randi(), [multiplayer.get_unique_id()])
 
 
@@ -221,7 +227,8 @@ func _begin(seed_value: int, ids: Array) -> void:
 	if _offline_mode == "":
 		bot_level = _hosted_bots[0]
 		bot_count = _hosted_bots[1]
-	_game.setup(seed_value, multiplayer.get_unique_id(), ids, bot_level, _minutes, _names, bot_count, _skins)
+	_game.setup(seed_value, multiplayer.get_unique_id(), ids, bot_level, _minutes, _names, bot_count, _skins,
+			_rules)
 	Sound.music(true)
 	Sound.music_tempo(1.0)
 	_game.leave_requested.connect(_leave)

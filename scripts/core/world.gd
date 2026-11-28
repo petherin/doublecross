@@ -74,6 +74,8 @@ const FURNITURE_TRAPS := ["BOMB", "SPRING", "SHOCK"]
 const VENT_HALF := 34.0
 var seed_value := 0
 var players := 2
+## How many briefcases are hidden (usually one fewer than there are agents).
+var briefcases := 1
 var cols := 3
 var rows := 3
 ## The one room with a way out, and which (outer, back) wall it's on.
@@ -90,9 +92,11 @@ var vents: Array = []
 var rooms := {}
 
 
-func _init(seed_in: int, player_count := 2) -> void:
+## `cases`: how many briefcases to hide (-1: one fewer than the agents).
+func _init(seed_in: int, player_count := 2, cases := -1) -> void:
 	seed_value = seed_in
 	players = clampi(player_count, 2, MAX_PLAYERS)
+	briefcases = players - 1 if cases < 0 else clampi(cases, 1, players - 1)
 	cols = SIZES[players].x
 	rows = SIZES[players].y
 	var rng := RandomNumberGenerator.new()
@@ -315,7 +319,7 @@ func _hide_items(rng: RandomNumberGenerator) -> void:
 	# fighting is for. Always one briefcase fewer than there are agents, so
 	# somebody goes without. Bigger games get a second set of gadgets.
 	var items: Array = INTEL.duplicate()
-	for b in players - 1:
+	for b in briefcases:
 		items.append(BRIEFCASE)
 	items += GADGETS
 	if players > 2:

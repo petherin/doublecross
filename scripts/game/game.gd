@@ -128,6 +128,11 @@ var spectating := false
 var solo := false
 ## Seconds of play so far (for the debrief's timeline).
 var elapsed := 0.0
+## The host's rules for this match: "traps" each agent may have set at once,
+## "cases" ("usual": one fewer than agents; "one") and "exit" ("shown", or
+## "hidden" until you find it).
+var rules := {}
+var max_traps := MAX_TRAPS
 ## Host: players whose device has dropped out -> seconds left to rejoin.
 var away := {}
 ## Host: network peer -> player id. A player is known by the peer id they
@@ -151,7 +156,7 @@ var _last_tick := -1
 ## is Crimson. With a `bot_level`, `bot_count` computer rivals join in.
 ## `skins`: peer id -> the character each player chose (default: the spy).
 func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes := 6, names := {},
-		bot_count := 1, skins := {}) -> void:
+		bot_count := 1, skins := {}, p_rules := {}) -> void:
 	my_id = p_my_id
 	# Match and referee dice come from the seed, so every match replays the same.
 	_rng.seed = hash(["game", seed_value])
@@ -162,7 +167,9 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 			bot_ids.append(FIRST_BOT_ID + b)
 	ids = ids + bot_ids
 	ids.sort()
-	world = World.new(seed_value, ids.size())
+	rules = p_rules
+	max_traps = clampi(int(rules.get("traps", MAX_TRAPS)), 1, 9)
+	world = World.new(seed_value, ids.size(), 1 if rules.get("cases", "usual") == "one" else -1)
 	# The clock grows with the base: the setting is for a 3x3 base.
 	time_limit = minutes * 60.0 * world.rooms.size() / 9.0
 	contents = world.hidden.duplicate()
@@ -242,6 +249,7 @@ func setup(seed_value: int, p_my_id: int, ids: Array, bot_level := "", minutes :
 	hud.layer = 2
 	add_child(hud)
 	hud.setup(world, local_agent.display_name, local_agent.accent)
+	hud.exit_known = rules.get("exit", "shown") != "hidden"
 	hud.leave_requested.connect(func(): leave_requested.emit())
 	hud.rematch_requested.connect(func(): rematch_requested.emit())
 	hud.search_pressed.connect(_try_search)
@@ -525,6 +533,9 @@ func _on_room_changed(room: Vector2i, animate := true) -> void:
 		fp.rebuild(world, room)
 	view.room = room
 	view.lights.rebuild(world, room)
+	if room == world.exit_room and watched == local_agent and not hud.exit_known:
+		hud.exit_known = true
+		hud.toast("This is the way out! It's on your map now.", Color("5dff8a"), 2.5)
 	hud.show_room(room, animate, view.base_position + World.iso(watched.position, 60.0))
 	Sound.ambience(room_tone(world.rooms[room]["name"]))
 	if animate:
@@ -666,8 +677,8 @@ func _try_trap(kind: String) -> void:
 			hud.toast("Stand next to some furniture to hide a trap in it.", Color("ffd23f"), 2.0)
 			return
 		key = World.furniture_key(local_agent.room, idx)
-	if traps_owned_by(my_id) >= MAX_TRAPS:
-		hud.toast("You've already got %d traps set. Use them before setting more!" % MAX_TRAPS, Color("ffd23f"), 2.5)
+	if traps_owned_by(my_id) >= max_traps:
+		hud.toast("You've already got %d traps set. Use them before setting more!" % max_traps, Color("ffd23f"), 2.5)
 		return
 	local_agent.start_trap({"kind": kind, "key": key}, TRAP_TIME)
 	Sound.play("trap_set", -3.0)

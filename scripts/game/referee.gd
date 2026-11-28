@@ -103,8 +103,8 @@ func handle_trap(pid: int, info: Dictionary) -> void:
 		reason = "Something's already rigged here. Best leave it alone…"
 	elif key == World.furniture_key(game.world.kennel[0], game.world.kennel[1]):
 		reason = "Not in Nacho's kennel!"
-	elif game.traps_owned_by(pid) >= game.MAX_TRAPS:
-		reason = "You've already got %d traps set." % game.MAX_TRAPS
+	elif game.traps_owned_by(pid) >= game.max_traps:
+		reason = "You've already got %d traps set." % game.max_traps
 	elif kind == "BOMB" and game.inventories[pid]["bombs"] <= 0:
 		reason = "Out of bombs! You get %d more when you're taken out." % game.MAX_BOMBS
 	if reason != "":

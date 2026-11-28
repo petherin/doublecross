@@ -520,7 +520,7 @@ func _close_overlay() -> void:
 		_overlay = null
 
 
-func _done_button(box: VBoxContainer) -> void:
+func _done_button(box: BoxContainer) -> void:
 	var done := Button.new()
 	done.text = "[ FILE IT ]"
 	done.add_theme_font_size_override("font_size", 26)
@@ -561,24 +561,18 @@ func _show_settings() -> void:
 		Settings.reduced_motion = on
 		Settings.changed.emit())
 	box.add_child(calm)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var l := _label("Clock per agent", Style.mono(), 22)
-	l.custom_minimum_size = Vector2(210, 40)
-	row.add_child(l)
-	var group := ButtonGroup.new()
-	for m in [4, 6, 8, 10]:
-		var b := Button.new()
-		b.text = "%d MIN" % m
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = m == Settings.clock_minutes
-		b.custom_minimum_size = Vector2(92, 46)
-		b.add_theme_font_size_override("font_size", 20)
-		b.pressed.connect(func(): Settings.clock_minutes = m)
-		row.add_child(b)
-	box.add_child(row)
-	var note := _label("In multiplayer the host's clock setting is used.", Style.typewriter(), 18)
+	var rules := _label("MISSION RULES", Style.mono_bold(), 20)
+	rules.add_theme_color_override("font_color", Style.RED_INK)
+	box.add_child(rules)
+	box.add_child(_choice_row("Clock per agent", [["3", 3], ["4", 4], ["6", 6], ["8", 8], ["10 MIN", 10]],
+			Settings.clock_minutes, func(v): Settings.clock_minutes = v))
+	box.add_child(_choice_row("Traps each", [["1", 1], ["3", 3], ["5", 5]],
+			Settings.rule_traps, func(v): Settings.rule_traps = v))
+	box.add_child(_choice_row("Briefcases", [["USUAL", "usual"], ["JUST ONE", "one"]],
+			Settings.rule_cases, func(v): Settings.rule_cases = v))
+	box.add_child(_choice_row("The exit", [["ON THE MAP", "shown"], ["HIDDEN", "hidden"]],
+			Settings.rule_exit, func(v): Settings.rule_exit = v))
+	var note := _label("Used when you host or play the bots. Joiners get the host's rules.", Style.typewriter(), 18)
 	note.add_theme_color_override("font_color", Color(Style.INK, 0.6))
 	box.add_child(note)
 	var tips := Button.new()
@@ -589,8 +583,34 @@ func _show_settings() -> void:
 		Settings.tips_seen = {}
 		Settings.save()
 		tips.disabled = true)
-	box.add_child(tips)
-	_done_button(box)
+	var end_row := HBoxContainer.new()
+	end_row.add_theme_constant_override("separation", 30)
+	end_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(end_row)
+	end_row.add_child(tips)
+	_done_button(end_row)
+
+
+## A label and a row of buttons, one of which is picked.
+func _choice_row(label_text: String, options: Array, current: Variant, on_pick: Callable) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	var l := _label(label_text, Style.mono(), 21)
+	l.custom_minimum_size = Vector2(200, 40)
+	row.add_child(l)
+	var group := ButtonGroup.new()
+	for o in options:
+		var b := Button.new()
+		b.text = o[0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = o[1] == current
+		b.custom_minimum_size = Vector2(maxf(56.0, o[0].length() * 13.0 + 24.0), 42)
+		b.add_theme_font_size_override("font_size", 18)
+		var v: Variant = o[1]
+		b.pressed.connect(func(): on_pick.call(v))
+		row.add_child(b)
+	return row
 
 
 func _slider_row(label_text: String, value: float, on_change: Callable) -> HBoxContainer:

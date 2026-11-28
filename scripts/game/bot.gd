@@ -160,7 +160,7 @@ func on_event(e: Dictionary) -> void:
 
 ## Maybe hide a trap: in the furniture at `key`, or across another doorway.
 func _maybe_trap(key: String, chance: float) -> void:
-	if _rng.randf() >= chance or game.traps_owned_by(id) >= game.MAX_TRAPS:
+	if _rng.randf() >= chance or game.traps_owned_by(id) >= game.max_traps:
 		return
 	var info := {}
 	var door: int = game.near_door(agent)

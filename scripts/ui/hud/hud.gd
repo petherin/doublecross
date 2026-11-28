@@ -35,6 +35,8 @@ var attack_button: ActionButton
 var crawl_button: ActionButton
 var fire_button: ActionButton
 var throw_button: ActionButton
+## False while the exit's hidden (a host's rule) and you've not found it yet.
+var exit_known := true
 var _known_vents: Array = []
 var _status: Control
 var _clock_mine := 0.0
@@ -609,7 +611,7 @@ func _draw_minimap() -> void:
 				c + Vector2(0, -a * 0.5 + 1), c + Vector2(a - 1.5, 0), c + Vector2(0, a * 0.5 - 1), c + Vector2(-a + 1.5, 0)])
 			var here := Vector2i(x, y) == _room
 			var col := Color(_accent, 0.9) if here else Color(1, 1, 1, 0.15)
-			if not here and Vector2i(x, y) == world.exit_room:
+			if not here and Vector2i(x, y) == world.exit_room and exit_known:
 				col = Color("5dff8a", 0.55)
 			_minimap.draw_colored_polygon(pts, col)
 	# First person: an arrow in your room pointing the way you're looking.
